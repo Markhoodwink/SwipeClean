@@ -1,0 +1,70 @@
+name: Android Debug Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug --no-daemon
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: swipeclean-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish rolling debug pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          NOTES="Автоматическая debug-сборка SwipeClean из ветки main (коммит ${SHORT_SHA})."
+          if gh release view latest-debug >/dev/null 2>&1; then
+            gh release upload latest-debug "$APK_PATH" --clobber
+            gh release edit latest-debug --prerelease --title "SwipeClean Latest Debug" --notes "$NOTES"
+          else
+            gh release create latest-debug "$APK_PATH" --prerelease --title "SwipeClean Latest Debug" --notes "$NOTES"
+          fi
+
+      - name: Notify via ntfy
+        if: ${{ secrets.NTFY_URL != '' }}
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: |
+          curl -fsS \
+            -H "Title: SwipeClean CI" \
+            -d "Сборка debug APK в main прошла успешно (тесты и lint зелёные). Скачать: https://github.com/Markhoodwink/SwipeClean/releases" \
+            "$NTFY_URL"

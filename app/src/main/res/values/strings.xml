@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SwipeClean</string>
+    <string name="stage0_badge">v%1$s · Этап 0</string>
+    <string name="action_refresh">Обновить</string>
+    <string name="status_card_title">Состояние галереи</string>
+    <string name="status_permission_full">Полный доступ</string>
+    <string name="status_permission_partial">Частичный доступ</string>
+    <string name="status_permission_denied">Доступ запрещён</string>
+    <string name="status_photos_count">Найдено фото: %1$d</string>
+    <string name="status_total_size">Общий объём: %1$s</string>
+    <string name="partial_access_title">Разрешён доступ только к выбранным фото</string>
+    <string name="partial_access_body">На Android 14+ вы выдали доступ лишь к отдельным снимкам. Для полноценной автосортировки и поиска дубликатов нужен полный доступ к галерее.</string>
+    <string name="action_grant_full_access">Дать полный доступ</string>
+    <string name="action_open_settings">Открыть настройки</string>
+    <string name="denied_title">Нужен доступ к фотографиям</string>
+    <string name="denied_body">SwipeClean работает полностью локально на вашем устройстве и не загружает фото в сеть. Разрешите доступ к изображениям, чтобы загрузить галерею и проверить безопасное удаление в корзину.</string>
+    <string name="action_allow_photo_access">Разрешить доступ к фото</string>
+    <string name="empty_gallery_title">Фотографии не найдены</string>
+    <string name="empty_gallery_body">В доступной области галереи нет изображений или они уже перемещены в корзину.</string>
+    <string name="loading_gallery">Сканируем галерею…</string>
+    <string name="selected_summary">Выбрано: %1$d фото (%2$s)</string>
+    <string name="action_clear_selection">Сбросить</string>
+    <string name="action_move_to_trash">В корзину</string>
+    <string name="snackbar_trashed">Перемещено в корзину: %1$d фото (%2$s)</string>
+    <string name="snackbar_trash_cancelled">Удаление отменено</string>
+    <string name="snackbar_trash_error">Не удалось отправить фото в корзину: %1$s</string>
+    <string name="snackbar_load_error">Ошибка чтения галереи: %1$s</string>
+    <string name="default_bucket_name">Галерея</string>
+    <string name="cd_selected_photo">Выбрано</string>
+</resources>
