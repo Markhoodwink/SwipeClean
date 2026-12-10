@@ -16,6 +16,7 @@ import ru.markkun.swipeclean.feature.home.HomeScreen
 import ru.markkun.swipeclean.feature.home.HomeViewModel
 import ru.markkun.swipeclean.feature.search.NoteSearchScreen
 import ru.markkun.swipeclean.feature.search.NoteSearchViewModel
+import ru.markkun.swipeclean.feature.settings.AboutPrivacyScreen
 import ru.markkun.swipeclean.feature.settings.SettingsScreen
 import ru.markkun.swipeclean.feature.settings.SettingsViewModel
 import ru.markkun.swipeclean.feature.swipe.SwipeScreen
@@ -28,6 +29,7 @@ private const val ROUTE_DUPLICATES = "duplicates"
 private const val ROUTE_VIDEOS = "videos"
 private const val ROUTE_SEARCH = "search"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_ABOUT = "about"
 private const val ARG_DECK_TYPE = "deckType"
 private const val ROUTE_SWIPE = "swipe/{$ARG_DECK_TYPE}"
 
@@ -119,6 +121,19 @@ fun SwipeCleanNavGraph(
             )
             SettingsScreen(
                 viewModel = settingsViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onOpenAbout = {
+                    navController.navigate(ROUTE_ABOUT) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable(ROUTE_ABOUT) {
+            AboutPrivacyScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 },

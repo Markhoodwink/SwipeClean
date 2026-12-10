@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -66,6 +68,7 @@ private enum class ConfirmationDialogType { RESET_KEEP, RESCAN_GALLERY }
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -191,6 +194,9 @@ fun SettingsScreen(
                         onRequestResetKeep = { activeDialog = ConfirmationDialogType.RESET_KEEP },
                         onRequestRescan = { activeDialog = ConfirmationDialogType.RESCAN_GALLERY },
                     )
+                }
+                item(key = "about_privacy") {
+                    AboutPrivacyRowCard(onClick = onOpenAbout)
                 }
             }
         }
@@ -407,6 +413,44 @@ private fun ActionButton(
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
         Text(text = label)
+    }
+}
+
+@Composable
+private fun AboutPrivacyRowCard(onClick: () -> Unit) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "О приложении и приватность",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "100% оффлайн-работа, разрешения и исходный код",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

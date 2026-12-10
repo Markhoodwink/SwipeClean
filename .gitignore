@@ -10,6 +10,10 @@
 .cxx/
 *.jks
 *.keystore
+*.pepk
+*.pem
+keystore.properties
+gradle/gradle-daemon-jvm.properties
 .env*
 tmp_*.json
 *.apk
