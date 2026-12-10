@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,7 +62,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.size.Size
 import ru.markkun.swipeclean.R
-import ru.markkun.swipeclean.core.database.MediaIndexEntity
+import ru.markkun.swipeclean.core.domain.DeckItemUi
 import ru.markkun.swipeclean.core.domain.DeckType
 import ru.markkun.swipeclean.core.mediastore.TrashRequestHelper
 import ru.markkun.swipeclean.ui.components.TrashQueueBar
@@ -101,7 +105,7 @@ fun SwipeScreen(
         val imageLoader = context.imageLoader
         uiState.nextItemsToPrefetch.forEach { nextItem ->
             val request = ImageRequest.Builder(context)
-                .data(nextItem.contentUri.toUri())
+                .data(nextItem.entity.contentUri.toUri())
                 .size(Size(1600, 1600))
                 .build()
             imageLoader.enqueue(request)
@@ -212,6 +216,11 @@ fun SwipeScreen(
             }
 
             currentItem != null -> {
+                var swipeProgress by remember(currentItem.entity.mediaId) { mutableFloatStateOf(0f) }
+                var pendingSwipeDirection by remember(currentItem.entity.mediaId) {
+                    mutableStateOf<SwipeDirection?>(null)
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -225,27 +234,30 @@ fun SwipeScreen(
                     ) {
                         val nextItem = uiState.items.getOrNull(1)
                         if (nextItem != null) {
+                            val clampedProgress = swipeProgress.coerceIn(0f, 1f)
                             StackedNextCardPreview(
                                 item = nextItem,
+                                swipeProgress = clampedProgress,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        scaleX = 0.95f
-                                        scaleY = 0.95f
-                                        translationY = 14.dp.toPx()
-                                        alpha = 0.65f
+                                        val nextScale = 0.94f + 0.06f * clampedProgress
+                                        scaleX = nextScale
+                                        scaleY = nextScale
+                                        translationY = 14.dp.toPx() * (1f - clampedProgress)
                                     },
                             )
                         }
 
-                        key(currentItem.mediaId) {
+                        key(currentItem.entity.mediaId) {
                             ZoomableSwipeCard(
                                 item = currentItem,
-                                deckType = uiState.deckType,
                                 selectedSnoozeDuration = uiState.selectedSnoozeDuration,
+                                programmaticSwipeDirection = pendingSwipeDirection,
                                 onSwipeLeft = viewModel::trashCurrent,
                                 onSwipeRight = viewModel::keepCurrent,
                                 onSwipeUp = viewModel::snoozeCurrent,
+                                onSwipeProgressChanged = { swipeProgress = it },
                             )
                         }
                     }
@@ -255,12 +267,12 @@ fun SwipeScreen(
                     SwipeControlsBar(
                         selectedSnoozeDuration = uiState.selectedSnoozeDuration,
                         canUndo = uiState.canUndo,
-                        actionsEnabled = true,
+                        actionsEnabled = pendingSwipeDirection == null,
                         onSelectSnoozeDuration = viewModel::selectSnoozeDuration,
                         onUndo = viewModel::undoLastAction,
-                        onTrash = viewModel::trashCurrent,
-                        onSnooze = viewModel::snoozeCurrent,
-                        onKeep = viewModel::keepCurrent,
+                        onTrash = { pendingSwipeDirection = SwipeDirection.LEFT },
+                        onSnooze = { pendingSwipeDirection = SwipeDirection.UP },
+                        onKeep = { pendingSwipeDirection = SwipeDirection.RIGHT },
                     )
                 }
             }
@@ -283,13 +295,14 @@ fun SwipeScreen(
 
 @Composable
 private fun StackedNextCardPreview(
-    item: MediaIndexEntity,
+    item: DeckItemUi,
+    swipeProgress: Float,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val previewRequest = remember(item.contentUri) {
+    val previewRequest = remember(item.entity.contentUri) {
         ImageRequest.Builder(context)
-            .data(item.contentUri.toUri())
+            .data(item.entity.contentUri.toUri())
             .size(Size(1600, 1600))
             .build()
     }
@@ -298,12 +311,19 @@ private fun StackedNextCardPreview(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF101316)),
     ) {
-        AsyncImage(
-            model = previewRequest,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            AsyncImage(
+                model = previewRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.34f * (1f - swipeProgress))),
+            )
+        }
     }
 }
 
@@ -415,8 +435,11 @@ private fun StatLine(text: String) {
 
 @StringRes
 private fun deckTitleRes(deckType: DeckType): Int = when (deckType) {
-    DeckType.CAMERA_OLD -> R.string.deck_camera_old_title
+    DeckType.SMART_FEED -> R.string.deck_smart_feed_title
+    DeckType.RECENT_WEEK -> R.string.deck_recent_week_title
+    DeckType.STUDY_TEXT -> R.string.deck_study_text_title
     DeckType.EXPIRED_TTL -> R.string.deck_expired_ttl_title
     DeckType.SCREENSHOTS -> R.string.deck_screenshots_title
     DeckType.MESSENGERS -> R.string.deck_messengers_title
+    DeckType.CAMERA_OLD -> R.string.deck_camera_old_title
 }

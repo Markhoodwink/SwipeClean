@@ -28,6 +28,16 @@
     <string name="home_stat_snoozed">Отложено: %1$d</string>
     <string name="home_decks_section_title">Умные подборки</string>
     <string name="home_syncing_gallery">Обновляем индекс галереи…</string>
+    <string name="home_indexer_progress">Проиндексировано %1$d из %2$d фото</string>
+    <string name="home_indexer_hint">Ищем текст и защищаем фото с людьми оффлайн</string>
+    <string name="home_indexer_complete">Все %1$d фото проиндексированы</string>
+    <string name="home_indexer_rescan">Досканировать</string>
+    <string name="deck_smart_feed_title">Умная подборка</string>
+    <string name="deck_smart_feed_subtitle">Кандидаты на удаление: текст, скрины и свежий мусор без лиц</string>
+    <string name="deck_recent_week_title">Свежие за 7 дней</string>
+    <string name="deck_recent_week_subtitle">Недавние фото — удобно разобрать по горячим следам</string>
+    <string name="deck_study_text_title">Тетради, доски и текст</string>
+    <string name="deck_study_text_subtitle">Найдены оффлайн-анализом, без лиц</string>
     <string name="deck_camera_old_title">Камера старше 7 дней</string>
     <string name="deck_camera_old_subtitle">Старые кадры из камеры</string>
     <string name="deck_expired_ttl_title">Истёк срок (TTL)</string>
@@ -44,10 +54,6 @@
     <string name="swipe_badge_trash">В корзину</string>
     <string name="swipe_badge_keep">Оставить</string>
     <string name="swipe_badge_snooze">Отложить %1$s</string>
-    <string name="swipe_reason_camera">Камера · %1$s</string>
-    <string name="swipe_reason_screenshot">Скриншот · %1$s</string>
-    <string name="swipe_reason_messenger">Мессенджер · %1$s</string>
-    <string name="swipe_reason_expired">Истёк срок · %1$s</string>
     <string name="swipe_zoom_reset">%1$s× · Сброс</string>
     <string name="swipe_action_trash">В корзину</string>
     <string name="swipe_action_snooze">Отложить</string>
@@ -68,4 +74,5 @@
     <string name="snackbar_sync_error">Ошибка обновления галереи: %1$s</string>
     <string name="snackbar_queue_cleared">Очередь очищена (%1$d фото возвращено в подборки)</string>
     <string name="snackbar_action_undone">Действие отменено</string>
+    <string name="snackbar_rescan_started">Фоновое досканирование галереи запущено</string>
 </resources>

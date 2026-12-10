@@ -153,7 +153,7 @@ class DeckFilterLogicTest {
     }
 
     @Test
-    fun `screenshots and messengers filter by category and sort oldest first with mediaId tiebreak`() {
+    fun `screenshots and messengers filter by category and sort newest first with mediaId tiebreak`() {
         val s1 = entity(
             mediaId = 2L,
             dateTaken = 1000L,
@@ -183,13 +183,136 @@ class DeckFilterLogicTest {
         val all = listOf(s1, s2, s3, m1, m2)
 
         assertEquals(
-            listOf(3L, 1L, 2L),
+            listOf(2L, 1L, 3L),
             DeckRules.filterForDeck(all, DeckType.SCREENSHOTS, nowMillis).map { it.mediaId },
         )
         assertEquals(
-            listOf(5L, 4L),
+            listOf(4L, 5L),
             DeckRules.filterForDeck(all, DeckType.MESSENGERS, nowMillis).map { it.mediaId },
         )
+    }
+
+    @Test
+    fun `smart feed filters min score excludes faces and sorts by score then newest`() {
+        val faceStudy = entity(
+            mediaId = 1L,
+            dateTaken = nowMillis,
+            category = MediaCategory.STUDY_TEXT,
+            hasFace = true,
+            isDocumentLike = true,
+        )
+        val lowScoreMessenger = entity(
+            mediaId = 2L,
+            dateTaken = nowMillis,
+            category = MediaCategory.MESSENGER,
+        )
+        val freshScreenshot = entity(
+            mediaId = 3L,
+            dateTaken = nowMillis - 1_000L,
+            category = MediaCategory.SCREENSHOT,
+        )
+        val freshStudy = entity(
+            mediaId = 4L,
+            dateTaken = nowMillis - 5_000L,
+            category = MediaCategory.STUDY_TEXT,
+            textCharCount = 60,
+            textBlockCount = 4,
+            isDocumentLike = true,
+        )
+        val newerThresholdScreenshot = entity(
+            mediaId = 5L,
+            dateTaken = nowMillis - SmartJunkScorer.THREE_DAYS_MILLIS,
+            category = MediaCategory.SCREENSHOT,
+        )
+
+        val result = DeckRules.filterDeckItemsUi(
+            items = listOf(faceStudy, lowScoreMessenger, freshScreenshot, freshStudy, newerThresholdScreenshot),
+            deckType = DeckType.SMART_FEED,
+            nowMillis = nowMillis,
+        )
+
+        // freshStudy = 70, freshScreenshot = 50 (-1s), newerThresholdScreenshot = 50 (-3d)
+        assertEquals(listOf(4L, 3L, 5L), result.map { it.entity.mediaId })
+        assertEquals(70, result[0].smartScore)
+        assertEquals("Текст без лиц", result[0].smartReasonLabel)
+        assertEquals(50, result[1].smartScore)
+        assertEquals("Свежий скриншот", result[1].smartReasonLabel)
+    }
+
+    @Test
+    fun `recent week deck includes unseen items newer than 7 days newest first`() {
+        val boundaryOld = entity(
+            mediaId = 1L,
+            dateTaken = nowMillis - sevenDaysMillis,
+        )
+        val newerA = entity(
+            mediaId = 2L,
+            dateTaken = nowMillis - sevenDaysMillis + 1L,
+        )
+        val newerB = entity(
+            mediaId = 3L,
+            dateTaken = nowMillis - 1_000L,
+            hasFace = true,
+        )
+
+        val result = DeckRules.filterDeckItemsUi(
+            items = listOf(boundaryOld, newerA, newerB),
+            deckType = DeckType.RECENT_WEEK,
+            nowMillis = nowMillis,
+        )
+
+        assertEquals(listOf(3L, 2L), result.map { it.entity.mediaId })
+        assertEquals("Фото с людьми", result[0].smartReasonLabel)
+    }
+
+    @Test
+    fun `study text deck requires study or document flag without faces sorted newest first`() {
+        val studyWithFace = entity(
+            mediaId = 1L,
+            dateTaken = nowMillis,
+            category = MediaCategory.STUDY_TEXT,
+            hasFace = true,
+            isDocumentLike = true,
+        )
+        val documentLikeOther = entity(
+            mediaId = 2L,
+            dateTaken = nowMillis - 10_000L,
+            category = MediaCategory.OTHER,
+            isDocumentLike = true,
+        )
+        val studyCategory = entity(
+            mediaId = 3L,
+            dateTaken = nowMillis - 5_000L,
+            category = MediaCategory.STUDY_TEXT,
+        )
+        val plainOther = entity(
+            mediaId = 4L,
+            dateTaken = nowMillis,
+            category = MediaCategory.OTHER,
+        )
+
+        val result = DeckRules.filterForDeck(
+            items = listOf(studyWithFace, documentLikeOther, studyCategory, plainOther),
+            deckType = DeckType.STUDY_TEXT,
+            nowMillis = nowMillis,
+        )
+
+        assertEquals(listOf(3L, 2L), result.map { it.mediaId })
+    }
+
+    @Test
+    fun `burst detection identifies camera photos within 60 seconds and ignores non camera`() {
+        val cam1 = entity(mediaId = 1L, bucketName = "Camera", dateTaken = nowMillis - 120_000L)
+        val cam2 = entity(mediaId = 2L, bucketName = "Camera", dateTaken = nowMillis - 70_000L)
+        val camNonBurst = entity(mediaId = 3L, bucketName = "DCIM", dateTaken = nowMillis)
+        val nonCam1 = entity(mediaId = 4L, bucketName = "Downloads", dateTaken = nowMillis - 10_000L)
+        val nonCam2 = entity(mediaId = 5L, bucketName = "Downloads", dateTaken = nowMillis - 5_000L)
+
+        val burstIds = DeckRules.computeBurstCameraIds(
+            listOf(camNonBurst, nonCam2, cam2, nonCam1, cam1),
+        )
+
+        assertEquals(setOf(1L, 2L), burstIds)
     }
 
     @Test
@@ -243,10 +366,13 @@ class DeckFilterLogicTest {
         val summaries = DeckRules.buildDeckSummaries(items, nowMillis)
         assertEquals(
             listOf(
-                DeckSummary(DeckType.CAMERA_OLD, count = 1, totalSizeBytes = 100L),
+                DeckSummary(DeckType.SMART_FEED, count = 1, totalSizeBytes = 200L),
+                DeckSummary(DeckType.RECENT_WEEK, count = 2, totalSizeBytes = 500L),
+                DeckSummary(DeckType.STUDY_TEXT, count = 0, totalSizeBytes = 0L),
                 DeckSummary(DeckType.EXPIRED_TTL, count = 1, totalSizeBytes = 400L),
                 DeckSummary(DeckType.SCREENSHOTS, count = 1, totalSizeBytes = 200L),
                 DeckSummary(DeckType.MESSENGERS, count = 1, totalSizeBytes = 300L),
+                DeckSummary(DeckType.CAMERA_OLD, count = 1, totalSizeBytes = 100L),
             ),
             summaries,
         )
@@ -267,6 +393,9 @@ class DeckFilterLogicTest {
 
     @Test
     fun `fromRouteArg parses routeArg and enum name case insensitively`() {
+        assertEquals(DeckType.SMART_FEED, DeckType.fromRouteArg("smart_feed"))
+        assertEquals(DeckType.RECENT_WEEK, DeckType.fromRouteArg("RECENT_WEEK"))
+        assertEquals(DeckType.STUDY_TEXT, DeckType.fromRouteArg("study_text"))
         assertEquals(DeckType.CAMERA_OLD, DeckType.fromRouteArg("camera_old"))
         assertEquals(DeckType.EXPIRED_TTL, DeckType.fromRouteArg("EXPIRED_TTL"))
         assertEquals(DeckType.SCREENSHOTS, DeckType.fromRouteArg(" Screenshots "))
@@ -281,6 +410,10 @@ class DeckFilterLogicTest {
         bucketName: String = "Other",
         dateTaken: Long = nowMillis,
         sizeBytes: Long = 1024L,
+        textCharCount: Int = 0,
+        textBlockCount: Int = 0,
+        hasFace: Boolean = false,
+        isDocumentLike: Boolean = false,
         category: MediaCategory = MediaCategory.OTHER,
         userStatus: UserStatus = UserStatus.UNSEEN,
         snoozeUntil: Long? = null,
@@ -290,6 +423,10 @@ class DeckFilterLogicTest {
         bucketName = bucketName,
         dateTaken = dateTaken,
         sizeBytes = sizeBytes,
+        textCharCount = textCharCount,
+        textBlockCount = textBlockCount,
+        hasFace = hasFace,
+        isDocumentLike = isDocumentLike,
         category = category,
         userStatus = userStatus,
         snoozeUntil = snoozeUntil,

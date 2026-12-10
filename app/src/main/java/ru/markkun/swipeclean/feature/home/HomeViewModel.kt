@@ -18,10 +18,12 @@ import kotlinx.coroutines.launch
 import ru.markkun.swipeclean.core.domain.SwipeCleanRepository
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
 import ru.markkun.swipeclean.core.permissions.MediaPermissionState
+import ru.markkun.swipeclean.core.worker.MediaIndexScheduler
 import ru.markkun.swipeclean.di.AppContainer
 
 class HomeViewModel(
     private val repository: SwipeCleanRepository,
+    private val mediaIndexScheduler: MediaIndexScheduler,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -48,6 +50,11 @@ class HomeViewModel(
                 _uiState.update { it.copy(trashQueueItems = items) }
             }
         }
+        viewModelScope.launch {
+            repository.observeIndexingProgress().collect { counts ->
+                _uiState.update { it.copy(indexingCounts = counts) }
+            }
+        }
     }
 
     fun syncPermissionState(newState: MediaPermissionState, forceSync: Boolean = false) {
@@ -70,7 +77,7 @@ class HomeViewModel(
         }
     }
 
-    fun syncGallery() {
+    fun syncGallery(forceRescan: Boolean = false) {
         if (_uiState.value.permissionState == MediaPermissionState.DENIED) return
         if (syncJob?.isActive == true) return
 
@@ -79,6 +86,11 @@ class HomeViewModel(
             try {
                 repository.syncWithMediaStore()
                 _uiState.update { it.copy(isSyncing = false, hasLoadedOnce = true) }
+                mediaIndexScheduler.schedulePeriodic()
+                val hasPending = repository.getPendingMlBatch(1).isNotEmpty()
+                if (forceRescan || hasPending) {
+                    mediaIndexScheduler.enqueueImmediate(forceReplace = forceRescan)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -87,6 +99,16 @@ class HomeViewModel(
                     HomeEvent.ShowSyncError(t.localizedMessage ?: t.javaClass.simpleName),
                 )
             }
+        }
+    }
+
+    fun rescanIndex() {
+        if (_uiState.value.permissionState == MediaPermissionState.DENIED) return
+        _events.tryEmit(HomeEvent.ShowRescanStarted)
+        if (syncJob?.isActive == true) {
+            mediaIndexScheduler.enqueueImmediate(forceReplace = true)
+        } else {
+            syncGallery(forceRescan = true)
         }
     }
 
@@ -155,6 +177,7 @@ class HomeViewModel(
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     return HomeViewModel(
                         repository = appContainer.repository,
+                        mediaIndexScheduler = appContainer.mediaIndexScheduler,
                     ) as T
                 }
             }

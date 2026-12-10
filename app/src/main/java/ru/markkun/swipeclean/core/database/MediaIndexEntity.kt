@@ -20,4 +20,7 @@ data class MediaIndexEntity(
     val userStatus: UserStatus = UserStatus.UNSEEN,
     val snoozeUntil: Long? = null,
     val indexedAt: Long,
+    val mlAnalyzedAt: Long? = null,
+    val isDocumentLike: Boolean = false,
+    val junkScore: Int = 0,
 )

@@ -38,7 +38,7 @@ class SwipeViewModel(
 
     init {
         viewModelScope.launch {
-            repository.observeDeckItems(deckType, sessionNowMillis).collect { items ->
+            repository.observeDeckItemsUi(deckType, sessionNowMillis).collect { items ->
                 _uiState.update { state ->
                     val updatedInitialTotal = when {
                         state.initialTotalCount == 0 && items.isNotEmpty() -> items.size
@@ -176,7 +176,7 @@ class SwipeViewModel(
         actionType: SwipeActionType,
         persistAction: suspend (MediaIndexEntity) -> Unit,
     ) {
-        val item = _uiState.value.currentItem ?: return
+        val item = _uiState.value.currentItem?.entity ?: return
         if (inFlightMediaId == item.mediaId) return
         inFlightMediaId = item.mediaId
 

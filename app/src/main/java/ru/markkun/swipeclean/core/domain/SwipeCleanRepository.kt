@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import ru.markkun.swipeclean.core.database.IndexingCounts
 import ru.markkun.swipeclean.core.database.MediaCategory
 import ru.markkun.swipeclean.core.database.MediaIndexDao
 import ru.markkun.swipeclean.core.database.MediaIndexEntity
@@ -15,31 +16,71 @@ object DeckRules {
     const val CAMERA_OLD_THRESHOLD_MILLIS = 7L * 24L * 60L * 60L * 1000L
     const val SQLITE_CHUNK_SIZE = 500
 
-    fun filterForDeck(
+    private val newestFirstComparator =
+        compareByDescending<MediaIndexEntity> { it.dateTaken }
+            .thenByDescending { it.mediaId }
+
+    fun computeBurstCameraIds(items: List<MediaIndexEntity>): Set<Long> {
+        val cameraItems = items
+            .filter { MediaCategoryClassifier.isCameraBucket(it.bucketName) }
+            .sortedWith(compareBy<MediaIndexEntity>({ it.dateTaken }, { it.mediaId }))
+        if (cameraItems.size < 2) return emptySet()
+
+        val burstIds = HashSet<Long>()
+        for (i in 1 until cameraItems.size) {
+            val prev = cameraItems[i - 1]
+            val curr = cameraItems[i]
+            if (curr.dateTaken - prev.dateTaken <= SmartJunkScorer.BURST_WINDOW_MILLIS) {
+                burstIds.add(prev.mediaId)
+                burstIds.add(curr.mediaId)
+            }
+        }
+        return burstIds
+    }
+
+    fun filterDeckItemsUi(
         items: List<MediaIndexEntity>,
         deckType: DeckType,
         nowMillis: Long,
-    ): List<MediaIndexEntity> {
+    ): List<DeckItemUi> {
+        val burstIds = computeBurstCameraIds(items)
+        return filterDeckItemsUi(items, deckType, nowMillis, burstIds)
+    }
+
+    private fun filterDeckItemsUi(
+        items: List<MediaIndexEntity>,
+        deckType: DeckType,
+        nowMillis: Long,
+        burstIds: Set<Long>,
+    ): List<DeckItemUi> {
+        val oldCutoffMillis = nowMillis - CAMERA_OLD_THRESHOLD_MILLIS
         return when (deckType) {
-            DeckType.CAMERA_OLD -> {
-                val cutoffMillis = nowMillis - CAMERA_OLD_THRESHOLD_MILLIS
-                items.filter { item ->
-                    item.userStatus == UserStatus.UNSEEN &&
-                        MediaCategoryClassifier.isCameraBucket(item.bucketName) &&
-                        item.dateTaken <= cutoffMillis
-                }.sortedWith(compareBy<MediaIndexEntity>({ it.dateTaken }, { it.mediaId }))
+            DeckType.SMART_FEED -> {
+                items.asSequence()
+                    .filter { item -> item.userStatus == UserStatus.UNSEEN && !item.hasFace }
+                    .map { item -> item.toDeckItemUi(nowMillis, burstIds) }
+                    .filter { it.smartScore >= SmartJunkScorer.SMART_FEED_MIN_SCORE }
+                    .sortedWith(
+                        compareByDescending<DeckItemUi> { it.smartScore }
+                            .thenByDescending { it.entity.dateTaken }
+                            .thenByDescending { it.entity.mediaId },
+                    )
+                    .toList()
             }
-            DeckType.SCREENSHOTS -> {
+            DeckType.RECENT_WEEK -> {
                 items.filter { item ->
                     item.userStatus == UserStatus.UNSEEN &&
-                        item.category == MediaCategory.SCREENSHOT
-                }.sortedWith(compareBy({ it.dateTaken }, { it.mediaId }))
+                        item.dateTaken > oldCutoffMillis
+                }.sortedWith(newestFirstComparator)
+                    .map { it.toDeckItemUi(nowMillis, burstIds) }
             }
-            DeckType.MESSENGERS -> {
+            DeckType.STUDY_TEXT -> {
                 items.filter { item ->
                     item.userStatus == UserStatus.UNSEEN &&
-                        item.category == MediaCategory.MESSENGER
-                }.sortedWith(compareBy({ it.dateTaken }, { it.mediaId }))
+                        !item.hasFace &&
+                        (item.category == MediaCategory.STUDY_TEXT || item.isDocumentLike)
+                }.sortedWith(newestFirstComparator)
+                    .map { it.toDeckItemUi(nowMillis, burstIds) }
             }
             DeckType.EXPIRED_TTL -> {
                 items.filter { item ->
@@ -52,23 +93,71 @@ object DeckRules {
                         { it.dateTaken },
                         { it.mediaId },
                     ),
-                )
+                ).map { it.toDeckItemUi(nowMillis, burstIds, overrideReasonLabel = "Истёк срок") }
+            }
+            DeckType.SCREENSHOTS -> {
+                items.filter { item ->
+                    item.userStatus == UserStatus.UNSEEN &&
+                        item.category == MediaCategory.SCREENSHOT
+                }.sortedWith(newestFirstComparator)
+                    .map { it.toDeckItemUi(nowMillis, burstIds) }
+            }
+            DeckType.MESSENGERS -> {
+                items.filter { item ->
+                    item.userStatus == UserStatus.UNSEEN &&
+                        item.category == MediaCategory.MESSENGER
+                }.sortedWith(newestFirstComparator)
+                    .map { it.toDeckItemUi(nowMillis, burstIds) }
+            }
+            DeckType.CAMERA_OLD -> {
+                items.filter { item ->
+                    item.userStatus == UserStatus.UNSEEN &&
+                        MediaCategoryClassifier.isCameraBucket(item.bucketName) &&
+                        item.dateTaken <= oldCutoffMillis
+                }.sortedWith(compareBy<MediaIndexEntity>({ it.dateTaken }, { it.mediaId }))
+                    .map { it.toDeckItemUi(nowMillis, burstIds) }
             }
         }
+    }
+
+    fun filterForDeck(
+        items: List<MediaIndexEntity>,
+        deckType: DeckType,
+        nowMillis: Long,
+    ): List<MediaIndexEntity> {
+        return filterDeckItemsUi(items, deckType, nowMillis).map { it.entity }
     }
 
     fun buildDeckSummaries(
         items: List<MediaIndexEntity>,
         nowMillis: Long,
     ): List<DeckSummary> {
+        val burstIds = computeBurstCameraIds(items)
         return DeckType.entries.map { deckType ->
-            val filtered = filterForDeck(items, deckType, nowMillis)
+            val filtered = filterDeckItemsUi(items, deckType, nowMillis, burstIds)
             DeckSummary(
                 deckType = deckType,
                 count = filtered.size,
-                totalSizeBytes = filtered.sumOf { it.sizeBytes },
+                totalSizeBytes = filtered.sumOf { it.entity.sizeBytes },
             )
         }
+    }
+
+    private fun MediaIndexEntity.toDeckItemUi(
+        nowMillis: Long,
+        burstIds: Set<Long>,
+        overrideReasonLabel: String? = null,
+    ): DeckItemUi {
+        val result = SmartJunkScorer.score(
+            entity = this,
+            nowMillis = nowMillis,
+            isPartOfBurst = mediaId in burstIds,
+        )
+        return DeckItemUi(
+            entity = this,
+            smartScore = result.score,
+            smartReasonLabel = overrideReasonLabel ?: result.reasonLabel,
+        )
     }
 
     fun buildGalleryStats(items: List<MediaIndexEntity>): GalleryStats {
@@ -199,6 +288,14 @@ class SwipeCleanRepository(
             DeckRules.buildDeckSummaries(items, nowMillisProvider())
         }
 
+    fun observeDeckItemsUi(
+        deckType: DeckType,
+        nowMillis: Long = nowMillisProvider(),
+    ): Flow<List<DeckItemUi>> =
+        mediaIndexDao.observeAll().map { items ->
+            DeckRules.filterDeckItemsUi(items, deckType, nowMillis)
+        }
+
     fun observeDeckItems(
         deckType: DeckType,
         nowMillis: Long = nowMillisProvider(),
@@ -206,6 +303,36 @@ class SwipeCleanRepository(
         mediaIndexDao.observeAll().map { items ->
             DeckRules.filterForDeck(items, deckType, nowMillis)
         }
+
+    fun observeIndexingProgress(): Flow<IndexingCounts> =
+        mediaIndexDao.observeIndexingProgress()
+
+    suspend fun getPendingMlBatch(limit: Int): List<MediaIndexEntity> =
+        withContext(Dispatchers.IO) {
+            mediaIndexDao.getPendingMlBatch(limit)
+        }
+
+    suspend fun updateMlAnalysis(
+        mediaId: Long,
+        textCharCount: Int,
+        textBlockCount: Int,
+        hasFace: Boolean,
+        isDocumentLike: Boolean,
+        category: MediaCategory,
+        junkScore: Int,
+        mlAnalyzedAt: Long,
+    ) = withContext(Dispatchers.IO) {
+        mediaIndexDao.updateMlAnalysis(
+            mediaId = mediaId,
+            textCharCount = textCharCount,
+            textBlockCount = textBlockCount,
+            hasFace = hasFace,
+            isDocumentLike = isDocumentLike,
+            category = category,
+            junkScore = junkScore,
+            mlAnalyzedAt = mlAnalyzedAt,
+        )
+    }
 
     fun observeTrashQueue(): Flow<List<MediaIndexEntity>> =
         mediaIndexDao.observeByStatus(UserStatus.TRASH_QUEUE)

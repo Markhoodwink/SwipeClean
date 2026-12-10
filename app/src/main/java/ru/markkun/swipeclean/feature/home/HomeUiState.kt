@@ -1,5 +1,6 @@
 package ru.markkun.swipeclean.feature.home
 
+import ru.markkun.swipeclean.core.database.IndexingCounts
 import ru.markkun.swipeclean.core.database.MediaIndexEntity
 import ru.markkun.swipeclean.core.domain.DeckSummary
 import ru.markkun.swipeclean.core.domain.GalleryStats
@@ -15,6 +16,7 @@ data class HomeUiState(
     val permissionState: MediaPermissionState = MediaPermissionState.DENIED,
     val isSyncing: Boolean = false,
     val hasLoadedOnce: Boolean = false,
+    val indexingCounts: IndexingCounts = IndexingCounts(),
     val galleryStats: GalleryStats = GalleryStats(),
     val deckSummaries: List<DeckSummary> = emptyList(),
     val trashQueueItems: List<MediaIndexEntity> = emptyList(),
@@ -27,4 +29,5 @@ sealed interface HomeEvent {
     data class ShowTrashError(val details: String) : HomeEvent
     data class ShowQueueCleared(val restoredCount: Int) : HomeEvent
     data class ShowSyncError(val details: String) : HomeEvent
+    data object ShowRescanStarted : HomeEvent
 }

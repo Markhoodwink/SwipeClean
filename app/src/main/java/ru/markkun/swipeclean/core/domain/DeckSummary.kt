@@ -1,9 +1,17 @@
 package ru.markkun.swipeclean.core.domain
 
+import ru.markkun.swipeclean.core.database.MediaIndexEntity
+
 data class DeckSummary(
     val deckType: DeckType,
     val count: Int,
     val totalSizeBytes: Long,
+)
+
+data class DeckItemUi(
+    val entity: MediaIndexEntity,
+    val smartScore: Int,
+    val smartReasonLabel: String,
 )
 
 data class GalleryStats(

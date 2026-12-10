@@ -1,6 +1,7 @@
 package ru.markkun.swipeclean.feature.swipe
 
 import ru.markkun.swipeclean.core.database.MediaIndexEntity
+import ru.markkun.swipeclean.core.domain.DeckItemUi
 import ru.markkun.swipeclean.core.domain.DeckType
 
 data class SwipeSessionStats(
@@ -18,7 +19,7 @@ data class PendingSwipeTrashBatch(
 data class SwipeUiState(
     val deckType: DeckType,
     val isLoading: Boolean = true,
-    val items: List<MediaIndexEntity> = emptyList(),
+    val items: List<DeckItemUi> = emptyList(),
     val initialTotalCount: Int = 0,
     val canUndo: Boolean = false,
     val selectedSnoozeDuration: SnoozeDuration = SnoozeDuration.SEVEN_DAYS,
@@ -26,10 +27,10 @@ data class SwipeUiState(
     val trashQueueItems: List<MediaIndexEntity> = emptyList(),
     val pendingTrashBatch: PendingSwipeTrashBatch? = null,
 ) {
-    val currentItem: MediaIndexEntity?
+    val currentItem: DeckItemUi?
         get() = items.firstOrNull()
 
-    val nextItemsToPrefetch: List<MediaIndexEntity>
+    val nextItemsToPrefetch: List<DeckItemUi>
         get() = items.drop(1).take(2)
 
     val remainingCount: Int

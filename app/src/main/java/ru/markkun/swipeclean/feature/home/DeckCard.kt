@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Schedule
@@ -41,31 +44,34 @@ fun DeckCard(
     modifier: Modifier = Modifier,
 ) {
     val hasItems = summary.count > 0
-    val isHighlighted = summary.deckType == DeckType.EXPIRED_TTL && hasItems
+    val isSmartHero = summary.deckType == DeckType.SMART_FEED && hasItems
+    val isTtlHighlight = summary.deckType == DeckType.EXPIRED_TTL && hasItems
 
-    val cardContainerColor = if (isHighlighted) {
-        MaterialTheme.colorScheme.tertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
+    val cardContainerColor = when {
+        isSmartHero -> MaterialTheme.colorScheme.primaryContainer
+        isTtlHighlight -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val cardContentColor = if (isHighlighted) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val cardContentColor = when {
+        isSmartHero -> MaterialTheme.colorScheme.onPrimaryContainer
+        isTtlHighlight -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
     }
-    val subtitleColor = if (isHighlighted) {
-        MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+    val subtitleColor = when {
+        isSmartHero -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+        isTtlHighlight -> MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     val iconContainerColor = when {
-        isHighlighted -> MaterialTheme.colorScheme.tertiary
+        isSmartHero -> MaterialTheme.colorScheme.primary
+        isTtlHighlight -> MaterialTheme.colorScheme.tertiary
         hasItems -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHighest
     }
     val iconTintColor = when {
-        isHighlighted -> MaterialTheme.colorScheme.onTertiary
+        isSmartHero -> MaterialTheme.colorScheme.onPrimary
+        isTtlHighlight -> MaterialTheme.colorScheme.onTertiary
         hasItems -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -136,15 +142,15 @@ fun DeckCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Surface(
-                            color = if (isHighlighted) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
+                            color = when {
+                                isSmartHero -> MaterialTheme.colorScheme.primary
+                                isTtlHighlight -> MaterialTheme.colorScheme.tertiary
+                                else -> MaterialTheme.colorScheme.primaryContainer
                             },
-                            contentColor = if (isHighlighted) {
-                                MaterialTheme.colorScheme.onTertiary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                            contentColor = when {
+                                isSmartHero -> MaterialTheme.colorScheme.onPrimary
+                                isTtlHighlight -> MaterialTheme.colorScheme.onTertiary
+                                else -> MaterialTheme.colorScheme.onPrimaryContainer
                             },
                             shape = MaterialTheme.shapes.small,
                         ) {
@@ -206,10 +212,20 @@ private data class DeckPresentation(
 
 private fun deckPresentation(deckType: DeckType): DeckPresentation {
     return when (deckType) {
-        DeckType.CAMERA_OLD -> DeckPresentation(
-            titleRes = R.string.deck_camera_old_title,
-            subtitleRes = R.string.deck_camera_old_subtitle,
-            icon = Icons.Rounded.PhotoCamera,
+        DeckType.SMART_FEED -> DeckPresentation(
+            titleRes = R.string.deck_smart_feed_title,
+            subtitleRes = R.string.deck_smart_feed_subtitle,
+            icon = Icons.Rounded.AutoAwesome,
+        )
+        DeckType.RECENT_WEEK -> DeckPresentation(
+            titleRes = R.string.deck_recent_week_title,
+            subtitleRes = R.string.deck_recent_week_subtitle,
+            icon = Icons.Rounded.DateRange,
+        )
+        DeckType.STUDY_TEXT -> DeckPresentation(
+            titleRes = R.string.deck_study_text_title,
+            subtitleRes = R.string.deck_study_text_subtitle,
+            icon = Icons.Rounded.Description,
         )
         DeckType.EXPIRED_TTL -> DeckPresentation(
             titleRes = R.string.deck_expired_ttl_title,
@@ -225,6 +241,11 @@ private fun deckPresentation(deckType: DeckType): DeckPresentation {
             titleRes = R.string.deck_messengers_title,
             subtitleRes = R.string.deck_messengers_subtitle,
             icon = Icons.Rounded.Forum,
+        )
+        DeckType.CAMERA_OLD -> DeckPresentation(
+            titleRes = R.string.deck_camera_old_title,
+            subtitleRes = R.string.deck_camera_old_subtitle,
+            icon = Icons.Rounded.PhotoCamera,
         )
     }
 }

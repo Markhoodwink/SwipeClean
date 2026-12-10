@@ -7,6 +7,11 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class IndexingCounts(
+    val totalCount: Int = 0,
+    val analyzedCount: Int = 0,
+)
+
 @Dao
 interface MediaIndexDao {
 
@@ -93,6 +98,38 @@ interface MediaIndexDao {
 
     @Query("SELECT COUNT(*) FROM media_index")
     fun observeCount(): Flow<Int>
+
+    @Query("SELECT * FROM media_index WHERE mlAnalyzedAt IS NULL ORDER BY dateTaken DESC LIMIT :limit")
+    suspend fun getPendingMlBatch(limit: Int): List<MediaIndexEntity>
+
+    @Query(
+        "UPDATE media_index " +
+            "SET textCharCount = :textCharCount, " +
+            "textBlockCount = :textBlockCount, " +
+            "hasFace = :hasFace, " +
+            "isDocumentLike = :isDocumentLike, " +
+            "category = :category, " +
+            "junkScore = :junkScore, " +
+            "mlAnalyzedAt = :mlAnalyzedAt " +
+            "WHERE mediaId = :mediaId",
+    )
+    suspend fun updateMlAnalysis(
+        mediaId: Long,
+        textCharCount: Int,
+        textBlockCount: Int,
+        hasFace: Boolean,
+        isDocumentLike: Boolean,
+        category: MediaCategory,
+        junkScore: Int,
+        mlAnalyzedAt: Long,
+    )
+
+    @Query(
+        "SELECT COUNT(*) AS totalCount, " +
+            "COALESCE(SUM(CASE WHEN mlAnalyzedAt IS NOT NULL THEN 1 ELSE 0 END), 0) AS analyzedCount " +
+            "FROM media_index",
+    )
+    fun observeIndexingProgress(): Flow<IndexingCounts>
 
     private companion object {
         const val SQLITE_MAX_BIND_PARAMS = 500

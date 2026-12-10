@@ -117,6 +117,9 @@ fun HomeScreen(
                     R.string.snackbar_sync_error,
                     event.details,
                 )
+                HomeEvent.ShowRescanStarted -> context.getString(
+                    R.string.snackbar_rescan_started,
+                )
             }
             snackbarHostState.showSnackbar(message)
         }
@@ -237,6 +240,15 @@ fun HomeScreen(
                     )
                 }
             } else {
+                if (uiState.indexingCounts.totalCount > 0) {
+                    item(key = "indexer_status") {
+                        IndexerStatusCard(
+                            indexingCounts = uiState.indexingCounts,
+                            onRescan = viewModel::rescanIndex,
+                        )
+                    }
+                }
+
                 item(key = "decks_header") {
                     Text(
                         text = stringResource(R.string.home_decks_section_title),

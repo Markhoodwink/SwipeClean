@@ -5,6 +5,7 @@ import ru.markkun.swipeclean.R
 import ru.markkun.swipeclean.core.database.SwipeCleanDatabase
 import ru.markkun.swipeclean.core.domain.SwipeCleanRepository
 import ru.markkun.swipeclean.core.mediastore.MediaStoreDataSource
+import ru.markkun.swipeclean.core.worker.MediaIndexScheduler
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -29,5 +30,9 @@ class AppContainer(context: Context) {
             mediaStoreDataSource = mediaStoreDataSource,
             mediaIndexDao = mediaIndexDao,
         )
+    }
+
+    val mediaIndexScheduler: MediaIndexScheduler by lazy {
+        MediaIndexScheduler(appContext)
     }
 }
