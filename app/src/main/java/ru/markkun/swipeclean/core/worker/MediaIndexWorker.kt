@@ -39,7 +39,10 @@ class MediaIndexWorker(
                         )
                         try {
                             val analyzedAt = System.currentTimeMillis()
+                            val needsMl = entity.mlAnalyzedAt == null
                             val needsFingerprint = entity.dHash == null || entity.blurScore == null
+                            val needsText = entity.recognizedText == null
+
                             val fingerprint = if (bitmap != null && needsFingerprint) {
                                 VisualFingerprintAnalyzer.analyze(bitmap)
                             } else {
@@ -48,7 +51,7 @@ class MediaIndexWorker(
                             val resolvedDHash = fingerprint?.dHash ?: entity.dHash ?: 0L
                             val resolvedBlurScore = fingerprint?.blurScore ?: entity.blurScore ?: 0f
 
-                            if (entity.mlAnalyzedAt == null) {
+                            if (needsMl) {
                                 val analysis = if (bitmap != null) analyzer.analyzeBitmap(bitmap) else null
                                 if (analysis != null) {
                                     val updatedCategory = if (
@@ -83,6 +86,7 @@ class MediaIndexWorker(
                                         mlAnalyzedAt = analyzedAt,
                                         dHash = resolvedDHash,
                                         blurScore = resolvedBlurScore,
+                                        recognizedText = analysis.recognizedText,
                                     )
                                 } else {
                                     val scoreResult = SmartJunkScorer.score(
@@ -100,13 +104,21 @@ class MediaIndexWorker(
                                         mlAnalyzedAt = analyzedAt,
                                         dHash = resolvedDHash,
                                         blurScore = resolvedBlurScore,
+                                        recognizedText = entity.recognizedText ?: "",
                                     )
                                 }
-                            } else if (needsFingerprint) {
-                                repository.updateVisualFingerprint(
+                            } else if (needsFingerprint || needsText) {
+                                val resolvedText = when {
+                                    !needsText -> entity.recognizedText.orEmpty()
+                                    entity.hasFace -> ""
+                                    bitmap != null -> analyzer.extractTextOnly(bitmap) ?: ""
+                                    else -> ""
+                                }
+                                repository.updateBackfillFields(
                                     mediaId = entity.mediaId,
                                     dHash = resolvedDHash,
                                     blurScore = resolvedBlurScore,
+                                    recognizedText = resolvedText,
                                 )
                             }
                         } finally {

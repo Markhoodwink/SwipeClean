@@ -15,10 +15,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.markkun.swipeclean.core.domain.SwipeCleanRepository
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
+import ru.markkun.swipeclean.core.settings.SettingsRepository
 import ru.markkun.swipeclean.di.AppContainer
 
 class DuplicatesViewModel(
     private val repository: SwipeCleanRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private var isDecisionInFlight: Boolean = false
@@ -137,6 +139,7 @@ class DuplicatesViewModel(
             }
             viewModelScope.launch {
                 repository.onTrashConfirmed(batch.mediaIds)
+                settingsRepository.recordFreedSpace(batch.count, batch.totalBytes)
                 _events.tryEmit(
                     DuplicatesEvent.ShowTrashConfirmed(
                         count = batch.count,
@@ -199,7 +202,10 @@ class DuplicatesViewModel(
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return DuplicatesViewModel(repository = appContainer.repository) as T
+                    return DuplicatesViewModel(
+                        repository = appContainer.repository,
+                        settingsRepository = appContainer.settingsRepository,
+                    ) as T
                 }
             }
         }

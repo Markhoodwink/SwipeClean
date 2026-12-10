@@ -3,6 +3,7 @@ package ru.markkun.swipeclean.feature.swipe
 import ru.markkun.swipeclean.core.database.MediaIndexEntity
 import ru.markkun.swipeclean.core.domain.DeckItemUi
 import ru.markkun.swipeclean.core.domain.DeckType
+import ru.markkun.swipeclean.core.settings.AppSettings
 
 data class SwipeSessionStats(
     val keptCount: Int = 0,
@@ -18,6 +19,7 @@ data class PendingSwipeTrashBatch(
 
 data class SwipeUiState(
     val deckType: DeckType,
+    val ageThresholdDays: Int = AppSettings.DEFAULT_AGE_THRESHOLD_DAYS,
     val isLoading: Boolean = true,
     val items: List<DeckItemUi> = emptyList(),
     val initialTotalCount: Int = 0,

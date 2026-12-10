@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +54,7 @@ import ru.markkun.swipeclean.core.format.FileSizeFormatter
 import ru.markkun.swipeclean.core.mediastore.TrashRequestHelper
 import ru.markkun.swipeclean.core.permissions.MediaPermissionHelper
 import ru.markkun.swipeclean.core.permissions.MediaPermissionState
+import ru.markkun.swipeclean.core.videos.VideoPermissionHelper
 import ru.markkun.swipeclean.ui.components.DeniedPermissionCard
 import ru.markkun.swipeclean.ui.components.PartialAccessBanner
 import ru.markkun.swipeclean.ui.components.TrashQueueBar
@@ -63,6 +66,9 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onOpenDeck: (DeckType) -> Unit,
     onOpenDuplicates: () -> Unit,
+    onOpenVideos: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -89,6 +95,9 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.syncPermissionState(MediaPermissionHelper.checkState(context))
+                viewModel.refreshVideosSummary(
+                    VideoPermissionHelper.checkState(context) != MediaPermissionState.DENIED,
+                )
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -147,6 +156,12 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.action_search),
+                        )
+                    }
                     if (uiState.isSyncing) {
                         Box(
                             modifier = Modifier.size(48.dp),
@@ -162,6 +177,9 @@ fun HomeScreen(
                             onClick = {
                                 val currentPermission = MediaPermissionHelper.checkState(context)
                                 viewModel.syncPermissionState(currentPermission, forceSync = true)
+                                viewModel.refreshVideosSummary(
+                                    VideoPermissionHelper.checkState(context) != MediaPermissionState.DENIED,
+                                )
                             },
                         ) {
                             Icon(
@@ -169,6 +187,12 @@ fun HomeScreen(
                                 contentDescription = stringResource(R.string.action_refresh),
                             )
                         }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.action_settings),
+                        )
                     }
                 },
             )
@@ -290,6 +314,7 @@ fun HomeScreen(
                         item(key = DeckType.SMART_FEED.name) {
                             DeckCard(
                                 summary = smartFeedSummary,
+                                ageThresholdDays = uiState.ageThresholdDays,
                                 onClick = { onOpenDeck(smartFeedSummary.deckType) },
                             )
                         }
@@ -300,12 +325,19 @@ fun HomeScreen(
                             onClick = onOpenDuplicates,
                         )
                     }
+                    item(key = "VIDEOS_CARD") {
+                        VideosDeckCard(
+                            summary = uiState.videosSummary,
+                            onClick = onOpenVideos,
+                        )
+                    }
                     items(
                         items = remainingSummaries,
                         key = { it.deckType.name },
                     ) { summary ->
                         DeckCard(
                             summary = summary,
+                            ageThresholdDays = uiState.ageThresholdDays,
                             onClick = { onOpenDeck(summary.deckType) },
                         )
                     }

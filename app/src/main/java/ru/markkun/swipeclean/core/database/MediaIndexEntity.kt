@@ -23,4 +23,5 @@ data class MediaIndexEntity(
     val mlAnalyzedAt: Long? = null,
     val isDocumentLike: Boolean = false,
     val junkScore: Int = 0,
+    val recognizedText: String? = null,
 )

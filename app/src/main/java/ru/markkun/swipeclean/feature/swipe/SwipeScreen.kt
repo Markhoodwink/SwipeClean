@@ -64,6 +64,7 @@ import coil.size.Size
 import ru.markkun.swipeclean.R
 import ru.markkun.swipeclean.core.domain.DeckItemUi
 import ru.markkun.swipeclean.core.domain.DeckType
+import ru.markkun.swipeclean.core.format.MediaDateFormatter
 import ru.markkun.swipeclean.core.mediastore.TrashRequestHelper
 import ru.markkun.swipeclean.ui.components.TrashQueueBar
 
@@ -149,9 +150,20 @@ fun SwipeScreen(
                     }
                 },
                 title = {
+                    val titleText = when (uiState.deckType) {
+                        DeckType.RECENT_WEEK -> stringResource(
+                            R.string.deck_recent_days_title,
+                            MediaDateFormatter.formatDays(uiState.ageThresholdDays.toLong()),
+                        )
+                        DeckType.CAMERA_OLD -> stringResource(
+                            R.string.deck_camera_old_days_title,
+                            formatDaysGenitive(uiState.ageThresholdDays),
+                        )
+                        else -> stringResource(deckTitleRes(uiState.deckType))
+                    }
                     Column {
                         Text(
-                            text = stringResource(deckTitleRes(uiState.deckType)),
+                            text = titleText,
                             style = MaterialTheme.typography.titleMedium,
                         )
                         if (uiState.initialTotalCount > 0) {
@@ -431,6 +443,12 @@ private fun StatLine(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
     )
+}
+
+private fun formatDaysGenitive(days: Int): String {
+    val absDays = kotlin.math.abs(days)
+    val unit = if (absDays % 100 in 11..14 || absDays % 10 != 1) "дней" else "дня"
+    return "$days $unit"
 }
 
 @StringRes

@@ -442,6 +442,94 @@ class DeckFilterLogicTest {
         assertNull(DeckType.fromRouteArg("unknown"))
     }
 
+    @Test
+    fun `dynamic ageThresholdDays adjusts recent and camera old boundaries`() {
+        val twoDaysAgo = entity(
+            mediaId = 1L,
+            bucketName = "Camera",
+            dateTaken = nowMillis - 2L * 86_400_000L,
+        )
+        val fiveDaysAgo = entity(
+            mediaId = 2L,
+            bucketName = "Camera",
+            dateTaken = nowMillis - 5L * 86_400_000L,
+        )
+        val twentyDaysAgo = entity(
+            mediaId = 3L,
+            bucketName = "Camera",
+            dateTaken = nowMillis - 20L * 86_400_000L,
+        )
+        val items = listOf(twoDaysAgo, fiveDaysAgo, twentyDaysAgo)
+
+        assertEquals(
+            listOf(1L),
+            DeckRules.filterForDeck(items, DeckType.RECENT_WEEK, nowMillis, ageThresholdDays = 3).map { it.mediaId },
+        )
+        assertEquals(
+            listOf(3L, 2L),
+            DeckRules.filterForDeck(items, DeckType.CAMERA_OLD, nowMillis, ageThresholdDays = 3).map { it.mediaId },
+        )
+        assertEquals(
+            listOf(1L, 2L),
+            DeckRules.filterForDeck(items, DeckType.RECENT_WEEK, nowMillis, ageThresholdDays = 14).map { it.mediaId },
+        )
+        assertEquals(
+            listOf(3L),
+            DeckRules.filterForDeck(items, DeckType.CAMERA_OLD, nowMillis, ageThresholdDays = 14).map { it.mediaId },
+        )
+        assertEquals(
+            listOf(1L, 2L, 3L),
+            DeckRules.filterForDeck(items, DeckType.RECENT_WEEK, nowMillis, ageThresholdDays = 30).map { it.mediaId },
+        )
+        assertEquals(
+            emptyList<Long>(),
+            DeckRules.filterForDeck(items, DeckType.CAMERA_OLD, nowMillis, ageThresholdDays = 30).map { it.mediaId },
+        )
+    }
+
+    @Test
+    fun `excludedBuckets filters out matching buckets case insensitively across decks and summaries`() {
+        val camOld = entity(
+            mediaId = 1L,
+            bucketName = "Camera",
+            dateTaken = nowMillis - sevenDaysMillis - 1000L,
+            sizeBytes = 100L,
+        )
+        val workDocs = entity(
+            mediaId = 2L,
+            bucketName = "WorkDocs",
+            category = MediaCategory.STUDY_TEXT,
+            isDocumentLike = true,
+            sizeBytes = 250L,
+        )
+        val tgPhoto = entity(
+            mediaId = 3L,
+            bucketName = "Telegram",
+            category = MediaCategory.MESSENGER,
+            sizeBytes = 300L,
+        )
+        val items = listOf(camOld, workDocs, tgPhoto)
+        val excluded = setOf(" workdocs ", "TELEGRAM")
+
+        assertEquals(
+            emptyList<Long>(),
+            DeckRules.filterForDeck(items, DeckType.STUDY_TEXT, nowMillis, excludedBuckets = excluded).map { it.mediaId },
+        )
+        assertEquals(
+            emptyList<Long>(),
+            DeckRules.filterForDeck(items, DeckType.MESSENGERS, nowMillis, excludedBuckets = excluded).map { it.mediaId },
+        )
+        assertEquals(
+            listOf(1L),
+            DeckRules.filterForDeck(items, DeckType.CAMERA_OLD, nowMillis, excludedBuckets = excluded).map { it.mediaId },
+        )
+
+        val summaries = DeckRules.buildDeckSummaries(items, nowMillis, excludedBuckets = excluded)
+        assertEquals(0, summaries.first { it.deckType == DeckType.STUDY_TEXT }.count)
+        assertEquals(0, summaries.first { it.deckType == DeckType.MESSENGERS }.count)
+        assertEquals(1, summaries.first { it.deckType == DeckType.CAMERA_OLD }.count)
+    }
+
     private fun entity(
         mediaId: Long,
         bucketName: String = "Other",

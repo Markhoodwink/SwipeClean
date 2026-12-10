@@ -2,8 +2,13 @@ package ru.markkun.swipeclean.core.domain
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import ru.markkun.swipeclean.core.database.BucketCount
 import ru.markkun.swipeclean.core.database.IndexingCounts
 import ru.markkun.swipeclean.core.database.MediaCategory
 import ru.markkun.swipeclean.core.database.MediaIndexDao
@@ -12,6 +17,14 @@ import ru.markkun.swipeclean.core.database.UserStatus
 import ru.markkun.swipeclean.core.duplicates.DuplicateSeries
 import ru.markkun.swipeclean.core.duplicates.DuplicateSeriesGrouper
 import ru.markkun.swipeclean.core.mediastore.MediaStoreDataSource
+import ru.markkun.swipeclean.core.search.FtsQuerySanitizer
+import ru.markkun.swipeclean.core.settings.AppSettings
+import ru.markkun.swipeclean.core.settings.SettingsRepository
+
+data class ActionableReminderStats(
+    val photoCount: Int,
+    val totalBytes: Long,
+)
 
 object DeckRules {
 
@@ -40,13 +53,25 @@ object DeckRules {
         return burstIds
     }
 
+    fun filterIncludedBuckets(
+        items: List<MediaIndexEntity>,
+        excludedBuckets: Set<String>,
+    ): List<MediaIndexEntity> {
+        if (excludedBuckets.isEmpty()) return items
+        val normalizedExcluded = excludedBuckets.map { AppSettings.normalizeBucketName(it) }.toHashSet()
+        return items.filter { AppSettings.normalizeBucketName(it.bucketName) !in normalizedExcluded }
+    }
+
     fun filterDeckItemsUi(
         items: List<MediaIndexEntity>,
         deckType: DeckType,
         nowMillis: Long,
+        ageThresholdDays: Int = AppSettings.DEFAULT_AGE_THRESHOLD_DAYS,
+        excludedBuckets: Set<String> = emptySet(),
     ): List<DeckItemUi> {
-        val burstIds = computeBurstCameraIds(items)
-        return filterDeckItemsUi(items, deckType, nowMillis, burstIds)
+        val visibleItems = filterIncludedBuckets(items, excludedBuckets)
+        val burstIds = computeBurstCameraIds(visibleItems)
+        return filterDeckItemsUi(visibleItems, deckType, nowMillis, burstIds, ageThresholdDays)
     }
 
     private fun filterDeckItemsUi(
@@ -54,8 +79,10 @@ object DeckRules {
         deckType: DeckType,
         nowMillis: Long,
         burstIds: Set<Long>,
+        ageThresholdDays: Int,
     ): List<DeckItemUi> {
-        val oldCutoffMillis = nowMillis - CAMERA_OLD_THRESHOLD_MILLIS
+        val sanitizedDays = AppSettings.sanitizeAgeThresholdDays(ageThresholdDays)
+        val oldCutoffMillis = nowMillis - sanitizedDays.toLong() * AppSettings.MILLIS_PER_DAY
         return when (deckType) {
             DeckType.SMART_FEED -> {
                 items.asSequence()
@@ -127,17 +154,28 @@ object DeckRules {
         items: List<MediaIndexEntity>,
         deckType: DeckType,
         nowMillis: Long,
+        ageThresholdDays: Int = AppSettings.DEFAULT_AGE_THRESHOLD_DAYS,
+        excludedBuckets: Set<String> = emptySet(),
     ): List<MediaIndexEntity> {
-        return filterDeckItemsUi(items, deckType, nowMillis).map { it.entity }
+        return filterDeckItemsUi(
+            items = items,
+            deckType = deckType,
+            nowMillis = nowMillis,
+            ageThresholdDays = ageThresholdDays,
+            excludedBuckets = excludedBuckets,
+        ).map { it.entity }
     }
 
     fun buildDeckSummaries(
         items: List<MediaIndexEntity>,
         nowMillis: Long,
+        ageThresholdDays: Int = AppSettings.DEFAULT_AGE_THRESHOLD_DAYS,
+        excludedBuckets: Set<String> = emptySet(),
     ): List<DeckSummary> {
-        val burstIds = computeBurstCameraIds(items)
+        val visibleItems = filterIncludedBuckets(items, excludedBuckets)
+        val burstIds = computeBurstCameraIds(visibleItems)
         return DeckType.entries.map { deckType ->
-            val filtered = filterDeckItemsUi(items, deckType, nowMillis, burstIds)
+            val filtered = filterDeckItemsUi(visibleItems, deckType, nowMillis, burstIds, ageThresholdDays)
             DeckSummary(
                 deckType = deckType,
                 count = filtered.size,
@@ -212,8 +250,11 @@ object DeckRules {
 class SwipeCleanRepository(
     private val mediaStoreDataSource: MediaStoreDataSource,
     private val mediaIndexDao: MediaIndexDao,
+    private val settingsRepository: SettingsRepository? = null,
     private val nowMillisProvider: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val settingsFlow: Flow<AppSettings> =
+        settingsRepository?.settings ?: MutableStateFlow(AppSettings())
 
     suspend fun syncWithMediaStore(): Int = withContext(Dispatchers.IO) {
         val storeItems = mediaStoreDataSource.loadImages()
@@ -287,38 +328,77 @@ class SwipeCleanRepository(
     fun observeDeckSummaries(
         nowMillisProvider: () -> Long = this.nowMillisProvider,
     ): Flow<List<DeckSummary>> =
-        mediaIndexDao.observeAll().map { items ->
-            DeckRules.buildDeckSummaries(items, nowMillisProvider())
+        combine(mediaIndexDao.observeAll(), settingsFlow) { items, settings ->
+            DeckRules.buildDeckSummaries(items, nowMillisProvider(), settings.ageThresholdDays, settings.excludedBuckets)
         }
 
-    fun observeDeckItemsUi(
-        deckType: DeckType,
-        nowMillis: Long = nowMillisProvider(),
-    ): Flow<List<DeckItemUi>> =
-        mediaIndexDao.observeAll().map { items ->
-            DeckRules.filterDeckItemsUi(items, deckType, nowMillis)
+    fun observeDeckItemsUi(deckType: DeckType, nowMillis: Long = nowMillisProvider()): Flow<List<DeckItemUi>> =
+        combine(mediaIndexDao.observeAll(), settingsFlow) { items, settings ->
+            DeckRules.filterDeckItemsUi(items, deckType, nowMillis, settings.ageThresholdDays, settings.excludedBuckets)
         }
 
-    fun observeDeckItems(
-        deckType: DeckType,
-        nowMillis: Long = nowMillisProvider(),
-    ): Flow<List<MediaIndexEntity>> =
-        mediaIndexDao.observeAll().map { items ->
-            DeckRules.filterForDeck(items, deckType, nowMillis)
+    fun observeDeckItems(deckType: DeckType, nowMillis: Long = nowMillisProvider()): Flow<List<MediaIndexEntity>> =
+        combine(mediaIndexDao.observeAll(), settingsFlow) { items, settings ->
+            DeckRules.filterForDeck(items, deckType, nowMillis, settings.ageThresholdDays, settings.excludedBuckets)
         }
 
     fun observeIndexingProgress(): Flow<IndexingCounts> =
         mediaIndexDao.observeIndexingProgress()
 
     fun observeDuplicateSeries(): Flow<List<DuplicateSeries>> =
-        mediaIndexDao.observeAll().map { items ->
-            DuplicateSeriesGrouper.group(items)
+        combine(mediaIndexDao.observeAll(), settingsFlow) { items, settings ->
+            val visibleItems = DeckRules.filterIncludedBuckets(items, settings.excludedBuckets)
+            DuplicateSeriesGrouper.group(visibleItems)
+        }
+
+    fun observeBucketCounts(): Flow<List<BucketCount>> =
+        mediaIndexDao.observeBucketCounts()
+
+    fun searchNotes(rawQuery: String, onlyKept: Boolean): Flow<List<MediaIndexEntity>> {
+        if (rawQuery.isBlank()) return mediaIndexDao.observeNotesWithText(onlyKept)
+        val ftsQuery = FtsQuerySanitizer.buildFtsMatchQuery(rawQuery) ?: return flowOf(emptyList())
+        return mediaIndexDao.searchNotesFts(ftsQuery, onlyKept)
+    }
+
+    suspend fun resetKeepStatuses(): Int = withContext(Dispatchers.IO) {
+        mediaIndexDao.resetKeepStatuses()
+    }
+
+    suspend fun resetMlIndex() = withContext(Dispatchers.IO) {
+        mediaIndexDao.resetMlIndex()
+    }
+
+    suspend fun getActionableReminderStats(settings: AppSettings): ActionableReminderStats =
+        withContext(Dispatchers.IO) {
+            val nowMillis = nowMillisProvider()
+            val cutoffMillis = nowMillis - settings.ageThresholdMillis
+            val items = mediaIndexDao.observeAll().first()
+            val visible = DeckRules.filterIncludedBuckets(items, settings.excludedBuckets)
+            val smartIds = DeckRules.filterForDeck(
+                items = visible,
+                deckType = DeckType.SMART_FEED,
+                nowMillis = nowMillis,
+                ageThresholdDays = settings.ageThresholdDays,
+            ).mapTo(HashSet()) { it.mediaId }
+
+            val actionable = visible.filter { item ->
+                item.userStatus == UserStatus.UNSEEN && (
+                    item.mediaId in smartIds ||
+                        (item.dateTaken <= cutoffMillis && (
+                            item.category == MediaCategory.STUDY_TEXT ||
+                                item.isDocumentLike ||
+                                item.category == MediaCategory.SCREENSHOT
+                            ))
+                    )
+            }
+            ActionableReminderStats(
+                photoCount = actionable.size,
+                totalBytes = actionable.sumOf { it.sizeBytes },
+            )
         }
 
     suspend fun getPendingMlBatch(limit: Int): List<MediaIndexEntity> =
-        withContext(Dispatchers.IO) {
-            mediaIndexDao.getPendingMlBatch(limit)
-        }
+        withContext(Dispatchers.IO) { mediaIndexDao.getPendingMlBatch(limit) }
 
     suspend fun updateMlAnalysis(
         mediaId: Long,
@@ -331,14 +411,7 @@ class SwipeCleanRepository(
         mlAnalyzedAt: Long,
     ) = withContext(Dispatchers.IO) {
         mediaIndexDao.updateMlAnalysis(
-            mediaId = mediaId,
-            textCharCount = textCharCount,
-            textBlockCount = textBlockCount,
-            hasFace = hasFace,
-            isDocumentLike = isDocumentLike,
-            category = category,
-            junkScore = junkScore,
-            mlAnalyzedAt = mlAnalyzedAt,
+            mediaId, textCharCount, textBlockCount, hasFace, isDocumentLike, category, junkScore, mlAnalyzedAt,
         )
     }
 
@@ -353,43 +426,25 @@ class SwipeCleanRepository(
         mlAnalyzedAt: Long,
         dHash: Long,
         blurScore: Float,
+        recognizedText: String,
     ) = withContext(Dispatchers.IO) {
         mediaIndexDao.updateMlAndFingerprintAnalysis(
-            mediaId = mediaId,
-            textCharCount = textCharCount,
-            textBlockCount = textBlockCount,
-            hasFace = hasFace,
-            isDocumentLike = isDocumentLike,
-            category = category,
-            junkScore = junkScore,
-            mlAnalyzedAt = mlAnalyzedAt,
-            dHash = dHash,
-            blurScore = blurScore,
+            mediaId, textCharCount, textBlockCount, hasFace, isDocumentLike,
+            category, junkScore, mlAnalyzedAt, dHash, blurScore, recognizedText,
         )
     }
 
-    suspend fun updateVisualFingerprint(
-        mediaId: Long,
-        dHash: Long,
-        blurScore: Float,
-    ) = withContext(Dispatchers.IO) {
-        mediaIndexDao.updateVisualFingerprint(
-            mediaId = mediaId,
-            dHash = dHash,
-            blurScore = blurScore,
-        )
-    }
+    suspend fun updateBackfillFields(mediaId: Long, dHash: Long, blurScore: Float, recognizedText: String) =
+        withContext(Dispatchers.IO) { mediaIndexDao.updateBackfillFields(mediaId, dHash, blurScore, recognizedText) }
 
-    suspend fun applySeriesDecision(
-        keepIds: List<Long>,
-        trashIds: List<Long>,
-    ) = withContext(Dispatchers.IO) {
-        mediaIndexDao.applySeriesDecision(keepIds = keepIds, trashIds = trashIds)
-    }
+    suspend fun updateVisualFingerprint(mediaId: Long, dHash: Long, blurScore: Float) =
+        withContext(Dispatchers.IO) { mediaIndexDao.updateVisualFingerprint(mediaId, dHash, blurScore) }
 
-    suspend fun restoreSeriesToUnseen(mediaIds: List<Long>) = withContext(Dispatchers.IO) {
-        mediaIndexDao.restoreSeriesToUnseen(mediaIds)
-    }
+    suspend fun applySeriesDecision(keepIds: List<Long>, trashIds: List<Long>) =
+        withContext(Dispatchers.IO) { mediaIndexDao.applySeriesDecision(keepIds, trashIds) }
+
+    suspend fun restoreSeriesToUnseen(mediaIds: List<Long>) =
+        withContext(Dispatchers.IO) { mediaIndexDao.restoreSeriesToUnseen(mediaIds) }
 
     fun observeTrashQueue(): Flow<List<MediaIndexEntity>> =
         mediaIndexDao.observeByStatus(UserStatus.TRASH_QUEUE)

@@ -6,6 +6,13 @@ import ru.markkun.swipeclean.core.domain.DeckSummary
 import ru.markkun.swipeclean.core.domain.GalleryStats
 import ru.markkun.swipeclean.core.duplicates.DuplicatesSummary
 import ru.markkun.swipeclean.core.permissions.MediaPermissionState
+import ru.markkun.swipeclean.core.settings.AppSettings
+
+data class VideosHomeSummary(
+    val hasAccess: Boolean = false,
+    val count: Int = 0,
+    val totalSizeBytes: Long = 0L,
+)
 
 data class PendingHomeTrashBatch(
     val mediaIds: List<Long>,
@@ -21,6 +28,8 @@ data class HomeUiState(
     val galleryStats: GalleryStats = GalleryStats(),
     val deckSummaries: List<DeckSummary> = emptyList(),
     val duplicatesSummary: DuplicatesSummary = DuplicatesSummary(),
+    val videosSummary: VideosHomeSummary = VideosHomeSummary(),
+    val ageThresholdDays: Int = AppSettings.DEFAULT_AGE_THRESHOLD_DAYS,
     val trashQueueItems: List<MediaIndexEntity> = emptyList(),
     val pendingTrashBatch: PendingHomeTrashBatch? = null,
 )

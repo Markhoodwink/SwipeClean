@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
@@ -38,17 +39,31 @@ import ru.markkun.swipeclean.core.domain.DeckSummary
 import ru.markkun.swipeclean.core.domain.DeckType
 import ru.markkun.swipeclean.core.duplicates.DuplicatesSummary
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
+import ru.markkun.swipeclean.core.format.MediaDateFormatter
+import ru.markkun.swipeclean.core.settings.AppSettings
 
 @Composable
 fun DeckCard(
     summary: DeckSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    ageThresholdDays: Int = AppSettings.DEFAULT_AGE_THRESHOLD_DAYS,
 ) {
     val hasItems = summary.count > 0
     val (titleRes, subtitleRes, icon) = deckPresentation(summary.deckType)
+    val title = when (summary.deckType) {
+        DeckType.RECENT_WEEK -> stringResource(
+            R.string.deck_recent_days_title,
+            MediaDateFormatter.formatDays(ageThresholdDays.toLong()),
+        )
+        DeckType.CAMERA_OLD -> stringResource(
+            R.string.deck_camera_old_days_title,
+            formatDaysGenitive(ageThresholdDays),
+        )
+        else -> stringResource(titleRes)
+    }
     BaseDeckCard(
-        title = stringResource(titleRes),
+        title = title,
         subtitle = stringResource(subtitleRes),
         icon = icon,
         hasItems = hasItems,
@@ -56,6 +71,38 @@ fun DeckCard(
         isTtlHighlight = summary.deckType == DeckType.EXPIRED_TTL && hasItems,
         badgeText = stringResource(R.string.deck_count_badge, summary.count),
         sizeBytes = summary.totalSizeBytes,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun VideosDeckCard(
+    summary: VideosHomeSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasVideos = !summary.hasAccess || summary.count > 0
+    val subtitle = if (summary.hasAccess) {
+        stringResource(R.string.deck_videos_subtitle_active)
+    } else {
+        stringResource(R.string.deck_videos_subtitle_no_access)
+    }
+    val badgeText = if (summary.hasAccess && summary.count > 0) {
+        stringResource(R.string.deck_videos_badge, summary.count)
+    } else {
+        stringResource(R.string.deck_videos_title)
+    }
+    BaseDeckCard(
+        title = stringResource(R.string.deck_videos_title),
+        subtitle = subtitle,
+        icon = Icons.Rounded.VideoLibrary,
+        hasItems = hasVideos,
+        isSmartHero = false,
+        isTtlHighlight = false,
+        badgeText = if (summary.hasAccess) badgeText else "Открыть",
+        sizeBytes = if (summary.hasAccess) summary.totalSizeBytes else null,
+        enabled = true,
         onClick = onClick,
         modifier = modifier,
     )
@@ -106,9 +153,10 @@ private fun BaseDeckCard(
     isSmartHero: Boolean,
     isTtlHighlight: Boolean,
     badgeText: String,
-    sizeBytes: Long,
+    sizeBytes: Long?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = hasItems,
 ) {
     val cardContainerColor = when {
         isSmartHero -> MaterialTheme.colorScheme.primaryContainer
@@ -141,7 +189,7 @@ private fun BaseDeckCard(
 
     ElevatedCard(
         onClick = onClick,
-        enabled = hasItems,
+        enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 72.dp),
@@ -222,14 +270,16 @@ private fun BaseDeckCard(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
-                        Text(
-                            text = stringResource(
-                                R.string.deck_size_estimate,
-                                FileSizeFormatter.format(sizeBytes),
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = subtitleColor,
-                        )
+                        if (sizeBytes != null) {
+                            Text(
+                                text = stringResource(
+                                    R.string.deck_size_estimate,
+                                    FileSizeFormatter.format(sizeBytes),
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = subtitleColor,
+                            )
+                        }
                     }
 
                     Icon(
@@ -263,6 +313,12 @@ private fun BaseDeckCard(
             }
         }
     }
+}
+
+private fun formatDaysGenitive(days: Int): String {
+    val absDays = kotlin.math.abs(days)
+    val unit = if (absDays % 100 in 11..14 || absDays % 10 != 1) "дней" else "дня"
+    return "$days $unit"
 }
 
 private fun russianPlural(count: Int, one: String, few: String, many: String): String {

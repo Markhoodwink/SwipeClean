@@ -14,11 +14,20 @@ import ru.markkun.swipeclean.feature.duplicates.DuplicatesScreen
 import ru.markkun.swipeclean.feature.duplicates.DuplicatesViewModel
 import ru.markkun.swipeclean.feature.home.HomeScreen
 import ru.markkun.swipeclean.feature.home.HomeViewModel
+import ru.markkun.swipeclean.feature.search.NoteSearchScreen
+import ru.markkun.swipeclean.feature.search.NoteSearchViewModel
+import ru.markkun.swipeclean.feature.settings.SettingsScreen
+import ru.markkun.swipeclean.feature.settings.SettingsViewModel
 import ru.markkun.swipeclean.feature.swipe.SwipeScreen
 import ru.markkun.swipeclean.feature.swipe.SwipeViewModel
+import ru.markkun.swipeclean.feature.videos.VideosScreen
+import ru.markkun.swipeclean.feature.videos.VideosViewModel
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_DUPLICATES = "duplicates"
+private const val ROUTE_VIDEOS = "videos"
+private const val ROUTE_SEARCH = "search"
+private const val ROUTE_SETTINGS = "settings"
 private const val ARG_DECK_TYPE = "deckType"
 private const val ROUTE_SWIPE = "swipe/{$ARG_DECK_TYPE}"
 
@@ -50,6 +59,21 @@ fun SwipeCleanNavGraph(
                         launchSingleTop = true
                     }
                 },
+                onOpenVideos = {
+                    navController.navigate(ROUTE_VIDEOS) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSearch = {
+                    navController.navigate(ROUTE_SEARCH) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSettings = {
+                    navController.navigate(ROUTE_SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
 
@@ -59,6 +83,42 @@ fun SwipeCleanNavGraph(
             )
             DuplicatesScreen(
                 viewModel = duplicatesViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(ROUTE_VIDEOS) {
+            val videosViewModel: VideosViewModel = viewModel(
+                factory = VideosViewModel.factory(appContainer),
+            )
+            VideosScreen(
+                viewModel = videosViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(ROUTE_SEARCH) {
+            val searchViewModel: NoteSearchViewModel = viewModel(
+                factory = NoteSearchViewModel.factory(appContainer),
+            )
+            NoteSearchScreen(
+                viewModel = searchViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(ROUTE_SETTINGS) {
+            val settingsViewModel: SettingsViewModel = viewModel(
+                factory = SettingsViewModel.factory(appContainer),
+            )
+            SettingsScreen(
+                viewModel = settingsViewModel,
                 onNavigateBack = {
                     navController.popBackStack()
                 },

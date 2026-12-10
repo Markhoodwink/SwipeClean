@@ -7,8 +7,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [MediaIndexEntity::class],
-    version = 2,
+    entities = [MediaIndexEntity::class, MediaTextFtsEntity::class],
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(MediaConverters::class)
@@ -25,7 +25,10 @@ abstract class SwipeCleanDatabase : RoomDatabase() {
                 SwipeCleanDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+                .addMigrations(
+                    DatabaseMigrations.MIGRATION_1_2,
+                    DatabaseMigrations.MIGRATION_2_3,
+                )
                 .build()
         }
     }

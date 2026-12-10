@@ -20,12 +20,16 @@ import ru.markkun.swipeclean.core.domain.SwipeCleanRepository
 import ru.markkun.swipeclean.core.duplicates.toSummary
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
 import ru.markkun.swipeclean.core.permissions.MediaPermissionState
+import ru.markkun.swipeclean.core.settings.SettingsRepository
+import ru.markkun.swipeclean.core.videos.VideoStoreDataSource
 import ru.markkun.swipeclean.core.worker.MediaIndexScheduler
 import ru.markkun.swipeclean.di.AppContainer
 
 class HomeViewModel(
     private val repository: SwipeCleanRepository,
     private val mediaIndexScheduler: MediaIndexScheduler,
+    private val settingsRepository: SettingsRepository,
+    private val videoStoreDataSource: VideoStoreDataSource,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -62,6 +66,32 @@ class HomeViewModel(
                 .map { it.toSummary() }
                 .collect { summary ->
                     _uiState.update { it.copy(duplicatesSummary = summary) }
+                }
+        }
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                _uiState.update { it.copy(ageThresholdDays = settings.ageThresholdDays) }
+            }
+        }
+    }
+
+    fun refreshVideosSummary(hasVideoAccess: Boolean) {
+        if (!hasVideoAccess) {
+            _uiState.update { it.copy(videosSummary = VideosHomeSummary(hasAccess = false)) }
+            return
+        }
+        viewModelScope.launch {
+            runCatching { videoStoreDataSource.loadVideos() }
+                .onSuccess { videos ->
+                    _uiState.update {
+                        it.copy(
+                            videosSummary = VideosHomeSummary(
+                                hasAccess = true,
+                                count = videos.size,
+                                totalSizeBytes = videos.sumOf { v -> v.sizeBytes },
+                            ),
+                        )
+                    }
                 }
         }
     }
@@ -149,6 +179,7 @@ class HomeViewModel(
             viewModelScope.launch {
                 try {
                     repository.onTrashConfirmed(batch.mediaIds)
+                    settingsRepository.recordFreedSpace(batch.count, batch.totalBytes)
                     _events.tryEmit(
                         HomeEvent.ShowTrashConfirmed(
                             count = batch.count,
@@ -187,6 +218,8 @@ class HomeViewModel(
                     return HomeViewModel(
                         repository = appContainer.repository,
                         mediaIndexScheduler = appContainer.mediaIndexScheduler,
+                        settingsRepository = appContainer.settingsRepository,
+                        videoStoreDataSource = appContainer.videoStoreDataSource,
                     ) as T
                 }
             }

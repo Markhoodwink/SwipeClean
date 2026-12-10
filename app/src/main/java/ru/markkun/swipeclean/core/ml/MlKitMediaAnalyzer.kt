@@ -15,6 +15,7 @@ import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
+import ru.markkun.swipeclean.core.search.FtsQuerySanitizer
 
 class MlKitMediaAnalyzer(
     private val contentResolver: ContentResolver,
@@ -73,12 +74,14 @@ class MlKitMediaAnalyzer(
                     textBlockCount = 0,
                     labels = emptyList(),
                     isDocumentLike = false,
+                    recognizedText = "",
                 )
             }
 
             val recognizedText = textRecognizer.process(inputImage).await()
             val textBlockCount = recognizedText.textBlocks.size
             val textCharCount = StudyTextHeuristics.countNonWhitespaceChars(recognizedText.text)
+            val normalizedText = FtsQuerySanitizer.normalizeTextForIndex(recognizedText.text)
 
             val labels = imageLabeler.process(inputImage).await().map { label ->
                 MlImageLabel(
@@ -100,7 +103,20 @@ class MlKitMediaAnalyzer(
                 textBlockCount = textBlockCount,
                 labels = labels,
                 isDocumentLike = isDocumentLike,
+                recognizedText = normalizedText,
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun extractTextOnly(bitmap: Bitmap): String? {
+        return try {
+            val inputImage = InputImage.fromBitmap(bitmap, 0)
+            val result = textRecognizer.process(inputImage).await()
+            FtsQuerySanitizer.normalizeTextForIndex(result.text)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -11,4 +11,5 @@ data class MlAnalysisResult(
     val textBlockCount: Int,
     val labels: List<MlImageLabel>,
     val isDocumentLike: Boolean,
+    val recognizedText: String = "",
 )

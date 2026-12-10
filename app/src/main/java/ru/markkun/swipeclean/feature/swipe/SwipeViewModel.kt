@@ -17,11 +17,13 @@ import ru.markkun.swipeclean.core.database.MediaIndexEntity
 import ru.markkun.swipeclean.core.domain.DeckType
 import ru.markkun.swipeclean.core.domain.SwipeCleanRepository
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
+import ru.markkun.swipeclean.core.settings.SettingsRepository
 import ru.markkun.swipeclean.di.AppContainer
 
 class SwipeViewModel(
     private val deckType: DeckType,
     private val repository: SwipeCleanRepository,
+    private val settingsRepository: SettingsRepository,
     private val nowMillisProvider: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
 
@@ -58,6 +60,14 @@ class SwipeViewModel(
             repository.observeTrashQueue().collect { queueItems ->
                 _uiState.update { state ->
                     state.copy(trashQueueItems = queueItems)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                _uiState.update { state ->
+                    state.copy(ageThresholdDays = settings.ageThresholdDays)
                 }
             }
         }
@@ -148,6 +158,7 @@ class SwipeViewModel(
             _uiState.update { it.copy(canUndo = undoStack.canUndo) }
             viewModelScope.launch {
                 repository.onTrashConfirmed(batch.mediaIds)
+                settingsRepository.recordFreedSpace(batch.count, batch.totalBytes)
                 _events.tryEmit(
                     SwipeEvent.ShowTrashConfirmed(
                         count = batch.count,
@@ -232,6 +243,7 @@ class SwipeViewModel(
                     return SwipeViewModel(
                         deckType = deckType,
                         repository = appContainer.repository,
+                        settingsRepository = appContainer.settingsRepository,
                     ) as T
                 }
             }
