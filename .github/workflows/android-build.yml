@@ -17,26 +17,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+        run: chmod +x ./gradlew
 
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
-
-      - name: Run Android Lint
-        run: ./gradlew lintDebug --no-daemon
-
-      - name: Assemble debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Run unit tests, lint, and assemble debug APK
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -60,11 +54,12 @@ jobs:
           fi
 
       - name: Notify via ntfy
-        if: ${{ secrets.NTFY_URL != '' }}
         env:
           NTFY_URL: ${{ secrets.NTFY_URL }}
         run: |
-          curl -fsS \
-            -H "Title: SwipeClean CI" \
-            -d "Сборка debug APK в main прошла успешно (тесты и lint зелёные). Скачать: https://github.com/Markhoodwink/SwipeClean/releases" \
-            "$NTFY_URL"
+          if [ -n "$NTFY_URL" ]; then
+            curl -fsS \
+              -H "Title: SwipeClean CI" \
+              -d "Сборка debug APK в main прошла успешно (тесты и lint зелёные). Скачать: https://github.com/Markhoodwink/SwipeClean/releases" \
+              "$NTFY_URL"
+          fi
