@@ -72,4 +72,4 @@ https://github.com/Markhoodwink/SwipeClean/blob/main/PRIVACY_POLICY.md
 По вопросам конфиденциальности, обработки данных и работы приложения вы можете связаться с разработчиком:
 
 - **GitHub Issues:** https://github.com/Markhoodwink/SwipeClean/issues
-- **Электронная почта:** `[указать email разработчика перед публикацией]`
+- **Электронная почта:** `dextermorganmiamidepartment@gmail.com`
