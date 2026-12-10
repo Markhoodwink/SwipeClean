@@ -4,6 +4,7 @@ import ru.markkun.swipeclean.core.database.IndexingCounts
 import ru.markkun.swipeclean.core.database.MediaIndexEntity
 import ru.markkun.swipeclean.core.domain.DeckSummary
 import ru.markkun.swipeclean.core.domain.GalleryStats
+import ru.markkun.swipeclean.core.duplicates.DuplicatesSummary
 import ru.markkun.swipeclean.core.permissions.MediaPermissionState
 
 data class PendingHomeTrashBatch(
@@ -19,6 +20,7 @@ data class HomeUiState(
     val indexingCounts: IndexingCounts = IndexingCounts(),
     val galleryStats: GalleryStats = GalleryStats(),
     val deckSummaries: List<DeckSummary> = emptyList(),
+    val duplicatesSummary: DuplicatesSummary = DuplicatesSummary(),
     val trashQueueItems: List<MediaIndexEntity> = emptyList(),
     val pendingTrashBatch: PendingHomeTrashBatch? = null,
 )

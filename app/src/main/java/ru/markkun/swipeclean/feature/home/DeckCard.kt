@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BurstMode
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Description
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import ru.markkun.swipeclean.R
 import ru.markkun.swipeclean.core.domain.DeckSummary
 import ru.markkun.swipeclean.core.domain.DeckType
+import ru.markkun.swipeclean.core.duplicates.DuplicatesSummary
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
 
 @Composable
@@ -44,9 +46,70 @@ fun DeckCard(
     modifier: Modifier = Modifier,
 ) {
     val hasItems = summary.count > 0
-    val isSmartHero = summary.deckType == DeckType.SMART_FEED && hasItems
-    val isTtlHighlight = summary.deckType == DeckType.EXPIRED_TTL && hasItems
+    val (titleRes, subtitleRes, icon) = deckPresentation(summary.deckType)
+    BaseDeckCard(
+        title = stringResource(titleRes),
+        subtitle = stringResource(subtitleRes),
+        icon = icon,
+        hasItems = hasItems,
+        isSmartHero = summary.deckType == DeckType.SMART_FEED && hasItems,
+        isTtlHighlight = summary.deckType == DeckType.EXPIRED_TTL && hasItems,
+        badgeText = stringResource(R.string.deck_count_badge, summary.count),
+        sizeBytes = summary.totalSizeBytes,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
 
+@Composable
+fun DuplicatesDeckCard(
+    summary: DuplicatesSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasItems = summary.seriesCount > 0
+    val seriesLabel = stringResource(
+        R.string.duplicates_series_badge,
+        summary.seriesCount,
+        russianPlural(summary.seriesCount, "серия", "серии", "серий"),
+    )
+    val subtitle = if (hasItems) {
+        stringResource(
+            R.string.deck_duplicates_subtitle_active,
+            summary.extraPhotoCount,
+            russianPlural(summary.extraPhotoCount, "лишний", "лишних", "лишних"),
+        )
+    } else {
+        stringResource(R.string.deck_duplicates_subtitle_idle)
+    }
+
+    BaseDeckCard(
+        title = stringResource(R.string.deck_duplicates_title),
+        subtitle = subtitle,
+        icon = Icons.Rounded.BurstMode,
+        hasItems = hasItems,
+        isSmartHero = false,
+        isTtlHighlight = false,
+        badgeText = seriesLabel,
+        sizeBytes = summary.reclaimableBytes,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun BaseDeckCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    hasItems: Boolean,
+    isSmartHero: Boolean,
+    isTtlHighlight: Boolean,
+    badgeText: String,
+    sizeBytes: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val cardContainerColor = when {
         isSmartHero -> MaterialTheme.colorScheme.primaryContainer
         isTtlHighlight -> MaterialTheme.colorScheme.tertiaryContainer
@@ -75,8 +138,6 @@ fun DeckCard(
         hasItems -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-
-    val (titleRes, subtitleRes, icon) = deckPresentation(summary.deckType)
 
     ElevatedCard(
         onClick = onClick,
@@ -118,13 +179,13 @@ fun DeckCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = stringResource(titleRes),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(subtitleRes),
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = subtitleColor,
                     maxLines = 2,
@@ -155,7 +216,7 @@ fun DeckCard(
                             shape = MaterialTheme.shapes.small,
                         ) {
                             Text(
-                                text = stringResource(R.string.deck_count_badge, summary.count),
+                                text = badgeText,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -164,7 +225,7 @@ fun DeckCard(
                         Text(
                             text = stringResource(
                                 R.string.deck_size_estimate,
-                                FileSizeFormatter.format(summary.totalSizeBytes),
+                                FileSizeFormatter.format(sizeBytes),
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = subtitleColor,
@@ -201,6 +262,18 @@ fun DeckCard(
                 }
             }
         }
+    }
+}
+
+private fun russianPlural(count: Int, one: String, few: String, many: String): String {
+    val absCount = kotlin.math.abs(count)
+    val mod100 = absCount % 100
+    val mod10 = absCount % 10
+    return when {
+        mod100 in 11..14 -> many
+        mod10 == 1 -> one
+        mod10 in 2..4 -> few
+        else -> many
     }
 }
 

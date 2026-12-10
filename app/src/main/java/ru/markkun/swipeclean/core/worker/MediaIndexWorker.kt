@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.markkun.swipeclean.core.database.MediaCategory
 import ru.markkun.swipeclean.core.domain.SmartJunkScorer
+import ru.markkun.swipeclean.core.duplicates.VisualFingerprintAnalyzer
 import ru.markkun.swipeclean.core.ml.MlKitMediaAnalyzer
+import ru.markkun.swipeclean.core.ml.ThumbnailLoader
 import ru.markkun.swipeclean.di.SwipeCleanApplication
 
 class MediaIndexWorker(
@@ -30,56 +32,87 @@ class MediaIndexWorker(
                     for (entity in batch) {
                         if (isStopped) break
 
-                        val analysis = analyzer.analyze(entity.contentUri.toUri())
-                        val analyzedAt = System.currentTimeMillis()
-
-                        if (analysis != null) {
-                            val updatedCategory = if (
-                                analysis.isDocumentLike &&
-                                entity.category == MediaCategory.OTHER
-                            ) {
-                                MediaCategory.STUDY_TEXT
+                        val bitmap = ThumbnailLoader.loadThumbnail(
+                            contentResolver = applicationContext.contentResolver,
+                            uri = entity.contentUri.toUri(),
+                            maxDimensionPx = MAX_THUMBNAIL_DIMENSION_PX,
+                        )
+                        try {
+                            val analyzedAt = System.currentTimeMillis()
+                            val needsFingerprint = entity.dHash == null || entity.blurScore == null
+                            val fingerprint = if (bitmap != null && needsFingerprint) {
+                                VisualFingerprintAnalyzer.analyze(bitmap)
                             } else {
-                                entity.category
+                                null
                             }
+                            val resolvedDHash = fingerprint?.dHash ?: entity.dHash ?: 0L
+                            val resolvedBlurScore = fingerprint?.blurScore ?: entity.blurScore ?: 0f
 
-                            val scoredEntity = entity.copy(
-                                textCharCount = analysis.textCharCount,
-                                textBlockCount = analysis.textBlockCount,
-                                hasFace = analysis.hasFace,
-                                isDocumentLike = analysis.isDocumentLike,
-                                category = updatedCategory,
-                            )
-                            val scoreResult = SmartJunkScorer.score(
-                                entity = scoredEntity,
-                                nowMillis = analyzedAt,
-                            )
+                            if (entity.mlAnalyzedAt == null) {
+                                val analysis = if (bitmap != null) analyzer.analyzeBitmap(bitmap) else null
+                                if (analysis != null) {
+                                    val updatedCategory = if (
+                                        analysis.isDocumentLike &&
+                                        entity.category == MediaCategory.OTHER
+                                    ) {
+                                        MediaCategory.STUDY_TEXT
+                                    } else {
+                                        entity.category
+                                    }
 
-                            repository.updateMlAnalysis(
-                                mediaId = entity.mediaId,
-                                textCharCount = analysis.textCharCount,
-                                textBlockCount = analysis.textBlockCount,
-                                hasFace = analysis.hasFace,
-                                isDocumentLike = analysis.isDocumentLike,
-                                category = updatedCategory,
-                                junkScore = scoreResult.score,
-                                mlAnalyzedAt = analyzedAt,
-                            )
-                        } else {
-                            val scoreResult = SmartJunkScorer.score(
-                                entity = entity,
-                                nowMillis = analyzedAt,
-                            )
-                            repository.updateMlAnalysis(
-                                mediaId = entity.mediaId,
-                                textCharCount = entity.textCharCount,
-                                textBlockCount = entity.textBlockCount,
-                                hasFace = entity.hasFace,
-                                isDocumentLike = entity.isDocumentLike,
-                                category = entity.category,
-                                junkScore = scoreResult.score,
-                                mlAnalyzedAt = analyzedAt,
-                            )
+                                    val scoredEntity = entity.copy(
+                                        textCharCount = analysis.textCharCount,
+                                        textBlockCount = analysis.textBlockCount,
+                                        hasFace = analysis.hasFace,
+                                        isDocumentLike = analysis.isDocumentLike,
+                                        category = updatedCategory,
+                                    )
+                                    val scoreResult = SmartJunkScorer.score(
+                                        entity = scoredEntity,
+                                        nowMillis = analyzedAt,
+                                    )
+
+                                    repository.updateMlAndFingerprintAnalysis(
+                                        mediaId = entity.mediaId,
+                                        textCharCount = analysis.textCharCount,
+                                        textBlockCount = analysis.textBlockCount,
+                                        hasFace = analysis.hasFace,
+                                        isDocumentLike = analysis.isDocumentLike,
+                                        category = updatedCategory,
+                                        junkScore = scoreResult.score,
+                                        mlAnalyzedAt = analyzedAt,
+                                        dHash = resolvedDHash,
+                                        blurScore = resolvedBlurScore,
+                                    )
+                                } else {
+                                    val scoreResult = SmartJunkScorer.score(
+                                        entity = entity,
+                                        nowMillis = analyzedAt,
+                                    )
+                                    repository.updateMlAndFingerprintAnalysis(
+                                        mediaId = entity.mediaId,
+                                        textCharCount = entity.textCharCount,
+                                        textBlockCount = entity.textBlockCount,
+                                        hasFace = entity.hasFace,
+                                        isDocumentLike = entity.isDocumentLike,
+                                        category = entity.category,
+                                        junkScore = scoreResult.score,
+                                        mlAnalyzedAt = analyzedAt,
+                                        dHash = resolvedDHash,
+                                        blurScore = resolvedBlurScore,
+                                    )
+                                }
+                            } else if (needsFingerprint) {
+                                repository.updateVisualFingerprint(
+                                    mediaId = entity.mediaId,
+                                    dHash = resolvedDHash,
+                                    blurScore = resolvedBlurScore,
+                                )
+                            }
+                        } finally {
+                            if (bitmap != null && !bitmap.isRecycled) {
+                                bitmap.recycle()
+                            }
                         }
                     }
                 }
@@ -94,5 +127,6 @@ class MediaIndexWorker(
 
     companion object {
         const val BATCH_SIZE = 25
+        const val MAX_THUMBNAIL_DIMENSION_PX = 512
     }
 }

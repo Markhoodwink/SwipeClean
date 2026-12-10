@@ -1,6 +1,7 @@
 package ru.markkun.swipeclean.core.ml
 
 import android.content.ContentResolver
+import android.graphics.Bitmap
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
@@ -52,6 +53,16 @@ class MlKitMediaAnalyzer(
             ?: return null
 
         return try {
+            analyzeBitmap(bitmap)
+        } finally {
+            if (!bitmap.isRecycled) {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    suspend fun analyzeBitmap(bitmap: Bitmap): MlAnalysisResult? {
+        return try {
             val inputImage = InputImage.fromBitmap(bitmap, 0)
 
             val faces = faceDetector.process(inputImage).await()
@@ -94,10 +105,6 @@ class MlKitMediaAnalyzer(
             throw e
         } catch (_: Exception) {
             null
-        } finally {
-            if (!bitmap.isRecycled) {
-                bitmap.recycle()
-            }
         }
     }
 

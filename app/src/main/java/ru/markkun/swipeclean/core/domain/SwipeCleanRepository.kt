@@ -9,6 +9,8 @@ import ru.markkun.swipeclean.core.database.MediaCategory
 import ru.markkun.swipeclean.core.database.MediaIndexDao
 import ru.markkun.swipeclean.core.database.MediaIndexEntity
 import ru.markkun.swipeclean.core.database.UserStatus
+import ru.markkun.swipeclean.core.duplicates.DuplicateSeries
+import ru.markkun.swipeclean.core.duplicates.DuplicateSeriesGrouper
 import ru.markkun.swipeclean.core.mediastore.MediaStoreDataSource
 
 object DeckRules {
@@ -78,6 +80,7 @@ object DeckRules {
                 items.filter { item ->
                     item.userStatus == UserStatus.UNSEEN &&
                         !item.hasFace &&
+                        item.category != MediaCategory.SCREENSHOT &&
                         (item.category == MediaCategory.STUDY_TEXT || item.isDocumentLike)
                 }.sortedWith(newestFirstComparator)
                     .map { it.toDeckItemUi(nowMillis, burstIds) }
@@ -307,6 +310,11 @@ class SwipeCleanRepository(
     fun observeIndexingProgress(): Flow<IndexingCounts> =
         mediaIndexDao.observeIndexingProgress()
 
+    fun observeDuplicateSeries(): Flow<List<DuplicateSeries>> =
+        mediaIndexDao.observeAll().map { items ->
+            DuplicateSeriesGrouper.group(items)
+        }
+
     suspend fun getPendingMlBatch(limit: Int): List<MediaIndexEntity> =
         withContext(Dispatchers.IO) {
             mediaIndexDao.getPendingMlBatch(limit)
@@ -332,6 +340,55 @@ class SwipeCleanRepository(
             junkScore = junkScore,
             mlAnalyzedAt = mlAnalyzedAt,
         )
+    }
+
+    suspend fun updateMlAndFingerprintAnalysis(
+        mediaId: Long,
+        textCharCount: Int,
+        textBlockCount: Int,
+        hasFace: Boolean,
+        isDocumentLike: Boolean,
+        category: MediaCategory,
+        junkScore: Int,
+        mlAnalyzedAt: Long,
+        dHash: Long,
+        blurScore: Float,
+    ) = withContext(Dispatchers.IO) {
+        mediaIndexDao.updateMlAndFingerprintAnalysis(
+            mediaId = mediaId,
+            textCharCount = textCharCount,
+            textBlockCount = textBlockCount,
+            hasFace = hasFace,
+            isDocumentLike = isDocumentLike,
+            category = category,
+            junkScore = junkScore,
+            mlAnalyzedAt = mlAnalyzedAt,
+            dHash = dHash,
+            blurScore = blurScore,
+        )
+    }
+
+    suspend fun updateVisualFingerprint(
+        mediaId: Long,
+        dHash: Long,
+        blurScore: Float,
+    ) = withContext(Dispatchers.IO) {
+        mediaIndexDao.updateVisualFingerprint(
+            mediaId = mediaId,
+            dHash = dHash,
+            blurScore = blurScore,
+        )
+    }
+
+    suspend fun applySeriesDecision(
+        keepIds: List<Long>,
+        trashIds: List<Long>,
+    ) = withContext(Dispatchers.IO) {
+        mediaIndexDao.applySeriesDecision(keepIds = keepIds, trashIds = trashIds)
+    }
+
+    suspend fun restoreSeriesToUnseen(mediaIds: List<Long>) = withContext(Dispatchers.IO) {
+        mediaIndexDao.restoreSeriesToUnseen(mediaIds)
     }
 
     fun observeTrashQueue(): Flow<List<MediaIndexEntity>> =

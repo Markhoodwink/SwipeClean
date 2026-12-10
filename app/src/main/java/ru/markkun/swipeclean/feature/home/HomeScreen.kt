@@ -62,6 +62,7 @@ import ru.markkun.swipeclean.ui.components.openAppSettings
 fun HomeScreen(
     viewModel: HomeViewModel,
     onOpenDeck: (DeckType) -> Unit,
+    onOpenDuplicates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -279,8 +280,28 @@ fun HomeScreen(
                         }
                     }
                 } else {
+                    val smartFeedSummary = uiState.deckSummaries.firstOrNull {
+                        it.deckType == DeckType.SMART_FEED
+                    }
+                    val remainingSummaries = uiState.deckSummaries.filter {
+                        it.deckType != DeckType.SMART_FEED
+                    }
+                    if (smartFeedSummary != null) {
+                        item(key = DeckType.SMART_FEED.name) {
+                            DeckCard(
+                                summary = smartFeedSummary,
+                                onClick = { onOpenDeck(smartFeedSummary.deckType) },
+                            )
+                        }
+                    }
+                    item(key = "DUPLICATES_CARD") {
+                        DuplicatesDeckCard(
+                            summary = uiState.duplicatesSummary,
+                            onClick = onOpenDuplicates,
+                        )
+                    }
                     items(
-                        items = uiState.deckSummaries,
+                        items = remainingSummaries,
                         key = { it.deckType.name },
                     ) { summary ->
                         DeckCard(

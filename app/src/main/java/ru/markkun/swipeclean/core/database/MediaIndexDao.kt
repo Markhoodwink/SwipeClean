@@ -99,7 +99,11 @@ interface MediaIndexDao {
     @Query("SELECT COUNT(*) FROM media_index")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT * FROM media_index WHERE mlAnalyzedAt IS NULL ORDER BY dateTaken DESC LIMIT :limit")
+    @Query(
+        "SELECT * FROM media_index " +
+            "WHERE mlAnalyzedAt IS NULL OR dHash IS NULL OR blurScore IS NULL " +
+            "ORDER BY dateTaken DESC LIMIT :limit",
+    )
     suspend fun getPendingMlBatch(limit: Int): List<MediaIndexEntity>
 
     @Query(
@@ -125,8 +129,76 @@ interface MediaIndexDao {
     )
 
     @Query(
+        "UPDATE media_index " +
+            "SET textCharCount = :textCharCount, " +
+            "textBlockCount = :textBlockCount, " +
+            "hasFace = :hasFace, " +
+            "isDocumentLike = :isDocumentLike, " +
+            "category = :category, " +
+            "junkScore = :junkScore, " +
+            "mlAnalyzedAt = :mlAnalyzedAt, " +
+            "dHash = :dHash, " +
+            "blurScore = :blurScore " +
+            "WHERE mediaId = :mediaId",
+    )
+    suspend fun updateMlAndFingerprintAnalysis(
+        mediaId: Long,
+        textCharCount: Int,
+        textBlockCount: Int,
+        hasFace: Boolean,
+        isDocumentLike: Boolean,
+        category: MediaCategory,
+        junkScore: Int,
+        mlAnalyzedAt: Long,
+        dHash: Long,
+        blurScore: Float,
+    )
+
+    @Query(
+        "UPDATE media_index " +
+            "SET dHash = :dHash, blurScore = :blurScore " +
+            "WHERE mediaId = :mediaId",
+    )
+    suspend fun updateVisualFingerprint(
+        mediaId: Long,
+        dHash: Long,
+        blurScore: Float,
+    )
+
+    @Query(
+        "UPDATE media_index " +
+            "SET userStatus = :status, snoozeUntil = :snoozeUntil " +
+            "WHERE mediaId IN (:mediaIds)",
+    )
+    suspend fun updateUserStatusBatch(
+        mediaIds: List<Long>,
+        status: UserStatus,
+        snoozeUntil: Long?,
+    )
+
+    @Transaction
+    suspend fun applySeriesDecision(
+        keepIds: List<Long>,
+        trashIds: List<Long>,
+    ) {
+        keepIds.chunked(SQLITE_MAX_BIND_PARAMS).forEach { chunk ->
+            updateUserStatusBatch(chunk, UserStatus.KEEP, null)
+        }
+        trashIds.chunked(SQLITE_MAX_BIND_PARAMS).forEach { chunk ->
+            updateUserStatusBatch(chunk, UserStatus.TRASH_QUEUE, null)
+        }
+    }
+
+    @Transaction
+    suspend fun restoreSeriesToUnseen(mediaIds: List<Long>) {
+        mediaIds.chunked(SQLITE_MAX_BIND_PARAMS).forEach { chunk ->
+            updateUserStatusBatch(chunk, UserStatus.UNSEEN, null)
+        }
+    }
+
+    @Query(
         "SELECT COUNT(*) AS totalCount, " +
-            "COALESCE(SUM(CASE WHEN mlAnalyzedAt IS NOT NULL THEN 1 ELSE 0 END), 0) AS analyzedCount " +
+            "COALESCE(SUM(CASE WHEN mlAnalyzedAt IS NOT NULL AND dHash IS NOT NULL AND blurScore IS NOT NULL THEN 1 ELSE 0 END), 0) AS analyzedCount " +
             "FROM media_index",
     )
     fun observeIndexingProgress(): Flow<IndexingCounts>

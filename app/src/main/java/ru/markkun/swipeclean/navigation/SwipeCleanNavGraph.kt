@@ -10,12 +10,15 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ru.markkun.swipeclean.core.domain.DeckType
 import ru.markkun.swipeclean.di.AppContainer
+import ru.markkun.swipeclean.feature.duplicates.DuplicatesScreen
+import ru.markkun.swipeclean.feature.duplicates.DuplicatesViewModel
 import ru.markkun.swipeclean.feature.home.HomeScreen
 import ru.markkun.swipeclean.feature.home.HomeViewModel
 import ru.markkun.swipeclean.feature.swipe.SwipeScreen
 import ru.markkun.swipeclean.feature.swipe.SwipeViewModel
 
 private const val ROUTE_HOME = "home"
+private const val ROUTE_DUPLICATES = "duplicates"
 private const val ARG_DECK_TYPE = "deckType"
 private const val ROUTE_SWIPE = "swipe/{$ARG_DECK_TYPE}"
 
@@ -41,6 +44,23 @@ fun SwipeCleanNavGraph(
                     navController.navigate("swipe/${deckType.routeArg}") {
                         launchSingleTop = true
                     }
+                },
+                onOpenDuplicates = {
+                    navController.navigate(ROUTE_DUPLICATES) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable(ROUTE_DUPLICATES) {
+            val duplicatesViewModel: DuplicatesViewModel = viewModel(
+                factory = DuplicatesViewModel.factory(appContainer),
+            )
+            DuplicatesScreen(
+                viewModel = duplicatesViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
                 },
             )
         }

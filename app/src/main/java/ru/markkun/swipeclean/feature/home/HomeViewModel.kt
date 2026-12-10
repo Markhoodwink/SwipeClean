@@ -13,9 +13,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.markkun.swipeclean.core.domain.SwipeCleanRepository
+import ru.markkun.swipeclean.core.duplicates.toSummary
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
 import ru.markkun.swipeclean.core.permissions.MediaPermissionState
 import ru.markkun.swipeclean.core.worker.MediaIndexScheduler
@@ -54,6 +56,13 @@ class HomeViewModel(
             repository.observeIndexingProgress().collect { counts ->
                 _uiState.update { it.copy(indexingCounts = counts) }
             }
+        }
+        viewModelScope.launch {
+            repository.observeDuplicateSeries()
+                .map { it.toSummary() }
+                .collect { summary ->
+                    _uiState.update { it.copy(duplicatesSummary = summary) }
+                }
         }
     }
 

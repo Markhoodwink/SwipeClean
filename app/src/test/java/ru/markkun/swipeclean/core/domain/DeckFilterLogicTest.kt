@@ -301,6 +301,43 @@ class DeckFilterLogicTest {
     }
 
     @Test
+    fun `study text deck excludes screenshots even when document like with text`() {
+        val textScreenshot = entity(
+            mediaId = 10L,
+            bucketName = "Screenshots",
+            dateTaken = nowMillis,
+            textCharCount = 120,
+            textBlockCount = 5,
+            isDocumentLike = true,
+            category = MediaCategory.SCREENSHOT,
+        )
+        val notebookPhoto = entity(
+            mediaId = 11L,
+            bucketName = "Camera",
+            dateTaken = nowMillis - 1_000L,
+            textCharCount = 90,
+            textBlockCount = 4,
+            isDocumentLike = true,
+            category = MediaCategory.STUDY_TEXT,
+        )
+
+        val items = listOf(textScreenshot, notebookPhoto)
+
+        assertEquals(
+            listOf(11L),
+            DeckRules.filterForDeck(items, DeckType.STUDY_TEXT, nowMillis).map { it.mediaId },
+        )
+        assertEquals(
+            listOf(10L),
+            DeckRules.filterForDeck(items, DeckType.SCREENSHOTS, nowMillis).map { it.mediaId },
+        )
+        assertEquals(
+            setOf(10L, 11L),
+            DeckRules.filterForDeck(items, DeckType.SMART_FEED, nowMillis).map { it.mediaId }.toSet(),
+        )
+    }
+
+    @Test
     fun `burst detection identifies camera photos within 60 seconds and ignores non camera`() {
         val cam1 = entity(mediaId = 1L, bucketName = "Camera", dateTaken = nowMillis - 120_000L)
         val cam2 = entity(mediaId = 2L, bucketName = "Camera", dateTaken = nowMillis - 70_000L)
