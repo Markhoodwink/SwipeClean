@@ -1,5 +1,9 @@
-package ru.markkun.swipeclean.feature.stage0
+package ru.markkun.swipeclean.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -23,101 +26,14 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.markkun.swipeclean.R
-import ru.markkun.swipeclean.core.format.FileSizeFormatter
-import ru.markkun.swipeclean.core.permissions.MediaPermissionState
-
-@Composable
-fun GalleryStatusCard(
-    permissionState: MediaPermissionState,
-    totalCount: Int,
-    totalSizeBytes: Long,
-    modifier: Modifier = Modifier,
-) {
-    val permissionText = when (permissionState) {
-        MediaPermissionState.FULL_ACCESS -> stringResource(R.string.status_permission_full)
-        MediaPermissionState.PARTIAL_ACCESS -> stringResource(R.string.status_permission_partial)
-        MediaPermissionState.DENIED -> stringResource(R.string.status_permission_denied)
-    }
-
-    val badgeContainerColor = when (permissionState) {
-        MediaPermissionState.FULL_ACCESS -> MaterialTheme.colorScheme.primaryContainer
-        MediaPermissionState.PARTIAL_ACCESS -> MaterialTheme.colorScheme.tertiaryContainer
-        MediaPermissionState.DENIED -> MaterialTheme.colorScheme.errorContainer
-    }
-    val badgeContentColor = when (permissionState) {
-        MediaPermissionState.FULL_ACCESS -> MaterialTheme.colorScheme.onPrimaryContainer
-        MediaPermissionState.PARTIAL_ACCESS -> MaterialTheme.colorScheme.onTertiaryContainer
-        MediaPermissionState.DENIED -> MaterialTheme.colorScheme.onErrorContainer
-    }
-
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.status_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Surface(
-                    color = badgeContainerColor,
-                    contentColor = badgeContentColor,
-                    shape = MaterialTheme.shapes.small,
-                ) {
-                    Text(
-                        text = permissionText,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AssistChip(
-                    onClick = {},
-                    enabled = false,
-                    label = {
-                        Text(
-                            text = stringResource(R.string.status_photos_count, totalCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    },
-                )
-                AssistChip(
-                    onClick = {},
-                    enabled = false,
-                    label = {
-                        Text(
-                            text = stringResource(
-                                R.string.status_total_size,
-                                FileSizeFormatter.format(totalSizeBytes),
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    },
-                )
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -201,11 +117,13 @@ fun DeniedPermissionCard(
             Text(
                 text = stringResource(R.string.denied_title),
                 style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(R.string.denied_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Button(
@@ -226,4 +144,14 @@ fun DeniedPermissionCard(
             }
         }
     }
+}
+
+fun openAppSettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
 }

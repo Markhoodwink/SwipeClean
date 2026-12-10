@@ -1,31 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SwipeClean</string>
-    <string name="stage0_badge">v%1$s · Этап 0</string>
-    <string name="action_refresh">Обновить</string>
-    <string name="status_card_title">Состояние галереи</string>
+    <string name="version_subtitle">v%1$s</string>
+    <string name="default_bucket_name">Галерея</string>
+    <string name="action_refresh">Обновить галерею</string>
+    <string name="action_back">Назад</string>
+    <string name="action_undo">Отменить</string>
+    <string name="action_clear_queue">Очистить</string>
+    <string name="action_move_to_trash">В корзину</string>
+    <string name="trash_queue_summary">В очереди: %1$d фото (%2$s)</string>
+
     <string name="status_permission_full">Полный доступ</string>
     <string name="status_permission_partial">Частичный доступ</string>
     <string name="status_permission_denied">Доступ запрещён</string>
-    <string name="status_photos_count">Найдено фото: %1$d</string>
-    <string name="status_total_size">Общий объём: %1$s</string>
     <string name="partial_access_title">Разрешён доступ только к выбранным фото</string>
-    <string name="partial_access_body">На Android 14+ вы выдали доступ лишь к отдельным снимкам. Для полноценной автосортировки и поиска дубликатов нужен полный доступ к галерее.</string>
+    <string name="partial_access_body">На Android 14+ вы выдали доступ лишь к отдельным снимкам. Для полноценной сортировки и очистки всех папок нужен полный доступ к галерее.</string>
     <string name="action_grant_full_access">Дать полный доступ</string>
     <string name="action_open_settings">Открыть настройки</string>
     <string name="denied_title">Нужен доступ к фотографиям</string>
-    <string name="denied_body">SwipeClean работает полностью локально на вашем устройстве и не загружает фото в сеть. Разрешите доступ к изображениям, чтобы загрузить галерею и проверить безопасное удаление в корзину.</string>
+    <string name="denied_body">SwipeClean работает полностью локально на вашем устройстве и не отправляет фото в сеть. Разрешите доступ к изображениям, чтобы собрать умные подборки и безопасно очистить лишнее.</string>
     <string name="action_allow_photo_access">Разрешить доступ к фото</string>
-    <string name="empty_gallery_title">Фотографии не найдены</string>
-    <string name="empty_gallery_body">В доступной области галереи нет изображений или они уже перемещены в корзину.</string>
-    <string name="loading_gallery">Сканируем галерею…</string>
-    <string name="selected_summary">Выбрано: %1$d фото (%2$s)</string>
-    <string name="action_clear_selection">Сбросить</string>
-    <string name="action_move_to_trash">В корзину</string>
+
+    <string name="home_summary_title">Сводка галереи</string>
+    <string name="home_stat_total_photos">Фото: %1$d</string>
+    <string name="home_stat_total_size">Объём: %1$s</string>
+    <string name="home_stat_kept">Оставлено: %1$d</string>
+    <string name="home_stat_snoozed">Отложено: %1$d</string>
+    <string name="home_decks_section_title">Умные подборки</string>
+    <string name="home_syncing_gallery">Обновляем индекс галереи…</string>
+    <string name="deck_camera_old_title">Камера старше 7 дней</string>
+    <string name="deck_camera_old_subtitle">Старые кадры из камеры</string>
+    <string name="deck_expired_ttl_title">Истёк срок (TTL)</string>
+    <string name="deck_expired_ttl_subtitle">Отложенные фото, к которым пора вернуться</string>
+    <string name="deck_screenshots_title">Скриншоты</string>
+    <string name="deck_screenshots_subtitle">Снимки экрана</string>
+    <string name="deck_messengers_title">Мессенджеры</string>
+    <string name="deck_messengers_subtitle">Фото из Telegram, WhatsApp и других</string>
+    <string name="deck_all_clean">Всё разобрано</string>
+    <string name="deck_count_badge">%1$d фото</string>
+    <string name="deck_size_estimate">~%1$s</string>
+
+    <string name="swipe_progress">%1$d из %2$d</string>
+    <string name="swipe_badge_trash">В корзину</string>
+    <string name="swipe_badge_keep">Оставить</string>
+    <string name="swipe_badge_snooze">Отложить %1$s</string>
+    <string name="swipe_reason_camera">Камера · %1$s</string>
+    <string name="swipe_reason_screenshot">Скриншот · %1$s</string>
+    <string name="swipe_reason_messenger">Мессенджер · %1$s</string>
+    <string name="swipe_reason_expired">Истёк срок · %1$s</string>
+    <string name="swipe_zoom_reset">%1$s× · Сброс</string>
+    <string name="swipe_action_trash">В корзину</string>
+    <string name="swipe_action_snooze">Отложить</string>
+    <string name="swipe_action_keep">Оставить</string>
+    <string name="swipe_action_undo">Отменить</string>
+    <string name="swipe_completed_title">Подборка разобрана!</string>
+    <string name="swipe_completed_subtitle">Все фото в этой подборке просмотрены.</string>
+    <string name="swipe_completed_kept">Оставлено: %1$d</string>
+    <string name="swipe_completed_snoozed">Отложено: %1$d</string>
+    <string name="swipe_completed_queued">В очереди: %1$d</string>
+    <string name="swipe_return_home">К подборкам</string>
+    <string name="swipe_empty_queue_now">Отправить в корзину (%1$d)</string>
+    <string name="swipe_loading">Загружаем подборку…</string>
+
     <string name="snackbar_trashed">Перемещено в корзину: %1$d фото (%2$s)</string>
     <string name="snackbar_trash_cancelled">Удаление отменено</string>
     <string name="snackbar_trash_error">Не удалось отправить фото в корзину: %1$s</string>
-    <string name="snackbar_load_error">Ошибка чтения галереи: %1$s</string>
-    <string name="default_bucket_name">Галерея</string>
-    <string name="cd_selected_photo">Выбрано</string>
+    <string name="snackbar_sync_error">Ошибка обновления галереи: %1$s</string>
+    <string name="snackbar_queue_cleared">Очередь очищена (%1$d фото возвращено в подборки)</string>
+    <string name="snackbar_action_undone">Действие отменено</string>
 </resources>

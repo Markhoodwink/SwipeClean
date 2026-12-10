@@ -1,0 +1,78 @@
+package ru.markkun.swipeclean.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import ru.markkun.swipeclean.core.domain.DeckType
+import ru.markkun.swipeclean.di.AppContainer
+import ru.markkun.swipeclean.feature.home.HomeScreen
+import ru.markkun.swipeclean.feature.home.HomeViewModel
+import ru.markkun.swipeclean.feature.swipe.SwipeScreen
+import ru.markkun.swipeclean.feature.swipe.SwipeViewModel
+
+private const val ROUTE_HOME = "home"
+private const val ARG_DECK_TYPE = "deckType"
+private const val ROUTE_SWIPE = "swipe/{$ARG_DECK_TYPE}"
+
+@Composable
+fun SwipeCleanNavGraph(
+    appContainer: AppContainer,
+    modifier: Modifier = Modifier,
+) {
+    val navController = rememberNavController()
+
+    NavHost(
+        navController = navController,
+        startDestination = ROUTE_HOME,
+        modifier = modifier,
+    ) {
+        composable(ROUTE_HOME) {
+            val homeViewModel: HomeViewModel = viewModel(
+                factory = HomeViewModel.factory(appContainer),
+            )
+            HomeScreen(
+                viewModel = homeViewModel,
+                onOpenDeck = { deckType ->
+                    navController.navigate("swipe/${deckType.routeArg}") {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable(
+            route = ROUTE_SWIPE,
+            arguments = listOf(
+                navArgument(ARG_DECK_TYPE) {
+                    type = NavType.StringType
+                },
+            ),
+        ) { backStackEntry ->
+            val rawDeckArg = backStackEntry.arguments?.getString(ARG_DECK_TYPE)
+            val deckType = DeckType.fromRouteArg(rawDeckArg)
+            if (deckType == null) {
+                navController.popBackStack()
+                return@composable
+            }
+
+            val swipeViewModel: SwipeViewModel = viewModel(
+                key = "swipe_${deckType.routeArg}",
+                factory = SwipeViewModel.factory(
+                    appContainer = appContainer,
+                    deckType = deckType,
+                ),
+            )
+            SwipeScreen(
+                viewModel = swipeViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+            )
+        }
+    }
+}

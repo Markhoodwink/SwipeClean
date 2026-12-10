@@ -1,4 +1,4 @@
-package ru.markkun.swipeclean.feature.stage0
+package ru.markkun.swipeclean.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -28,15 +28,15 @@ import ru.markkun.swipeclean.R
 import ru.markkun.swipeclean.core.format.FileSizeFormatter
 
 @Composable
-fun TrashActionBar(
-    selectedCount: Int,
-    selectedSizeBytes: Long,
-    onClearSelection: () -> Unit,
+fun TrashQueueBar(
+    trashQueueCount: Int,
+    trashQueueSizeBytes: Long,
+    onClearQueue: () -> Unit,
     onMoveToTrash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
-        visible = selectedCount > 0,
+        visible = trashQueueCount > 0,
         enter = slideInVertically { it },
         exit = slideOutVertically { it },
         modifier = modifier,
@@ -56,9 +56,9 @@ fun TrashActionBar(
             ) {
                 Text(
                     text = stringResource(
-                        R.string.selected_summary,
-                        selectedCount,
-                        FileSizeFormatter.format(selectedSizeBytes),
+                        R.string.trash_queue_summary,
+                        trashQueueCount,
+                        FileSizeFormatter.format(trashQueueSizeBytes),
                     ),
                     style = MaterialTheme.typography.titleMedium,
                 )
@@ -68,10 +68,10 @@ fun TrashActionBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(
-                        onClick = onClearSelection,
+                        onClick = onClearQueue,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(text = stringResource(R.string.action_clear_selection))
+                        Text(text = stringResource(R.string.action_clear_queue))
                     }
                     Button(
                         onClick = onMoveToTrash,

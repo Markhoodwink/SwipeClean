@@ -1,0 +1,230 @@
+package ru.markkun.swipeclean.feature.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ru.markkun.swipeclean.R
+import ru.markkun.swipeclean.core.domain.DeckSummary
+import ru.markkun.swipeclean.core.domain.DeckType
+import ru.markkun.swipeclean.core.format.FileSizeFormatter
+
+@Composable
+fun DeckCard(
+    summary: DeckSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasItems = summary.count > 0
+    val isHighlighted = summary.deckType == DeckType.EXPIRED_TTL && hasItems
+
+    val cardContainerColor = if (isHighlighted) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val cardContentColor = if (isHighlighted) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val subtitleColor = if (isHighlighted) {
+        MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val iconContainerColor = when {
+        isHighlighted -> MaterialTheme.colorScheme.tertiary
+        hasItems -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val iconTintColor = when {
+        isHighlighted -> MaterialTheme.colorScheme.onTertiary
+        hasItems -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val (titleRes, subtitleRes, icon) = deckPresentation(summary.deckType)
+
+    ElevatedCard(
+        onClick = onClick,
+        enabled = hasItems,
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 72.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = cardContainerColor,
+            contentColor = cardContentColor,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = iconContainerColor,
+                contentColor = iconTintColor,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(titleRes),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(subtitleRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subtitleColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (hasItems) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Surface(
+                            color = if (isHighlighted) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (isHighlighted) {
+                                MaterialTheme.colorScheme.onTertiary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.deck_count_badge, summary.count),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(
+                                R.string.deck_size_estimate,
+                                FileSizeFormatter.format(summary.totalSizeBytes),
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subtitleColor,
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = subtitleColor,
+                    )
+                }
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircleOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.deck_all_clean),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class DeckPresentation(
+    val titleRes: Int,
+    val subtitleRes: Int,
+    val icon: ImageVector,
+)
+
+private fun deckPresentation(deckType: DeckType): DeckPresentation {
+    return when (deckType) {
+        DeckType.CAMERA_OLD -> DeckPresentation(
+            titleRes = R.string.deck_camera_old_title,
+            subtitleRes = R.string.deck_camera_old_subtitle,
+            icon = Icons.Rounded.PhotoCamera,
+        )
+        DeckType.EXPIRED_TTL -> DeckPresentation(
+            titleRes = R.string.deck_expired_ttl_title,
+            subtitleRes = R.string.deck_expired_ttl_subtitle,
+            icon = Icons.Rounded.Schedule,
+        )
+        DeckType.SCREENSHOTS -> DeckPresentation(
+            titleRes = R.string.deck_screenshots_title,
+            subtitleRes = R.string.deck_screenshots_subtitle,
+            icon = Icons.Rounded.Screenshot,
+        )
+        DeckType.MESSENGERS -> DeckPresentation(
+            titleRes = R.string.deck_messengers_title,
+            subtitleRes = R.string.deck_messengers_subtitle,
+            icon = Icons.Rounded.Forum,
+        )
+    }
+}
